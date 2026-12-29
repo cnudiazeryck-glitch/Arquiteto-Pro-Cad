@@ -1,0 +1,2225 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Arquiteto Pro CAD</title>
+  <meta name="apple-mobile-web-app-title" content="Arquiteto Pro CAD" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#1b365d" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20180%20180%27%3E%3Crect%20width%3D%27180%27%20height%3D%27180%27%20rx%3D%2736%27%20fill%3D%27%231b365d%27%2F%3E%3Cpath%20d%3D%27M38%20132%20L38%2052%20L96%2038%20L142%2058%20L142%20132%20L92%20132%20L92%2096%20L38%20104%20Z%27%20fill%3D%27none%27%20stroke%3D%27%23f59e0b%27%20stroke-width%3D%2710%27%20stroke-linejoin%3D%27round%27%2F%3E%3Cpath%20d%3D%27M92%2096%20L142%20104%20M92%20132%20L92%2096%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%276%27%2F%3E%3Ctext%20x%3D%2764%27%20y%3D%2788%27%20font-family%3D%27Arial%27%20font-size%3D%2734%27%20font-weight%3D%27bold%27%20fill%3D%27%23ffffff%27%20text-anchor%3D%27middle%27%3EA%3C%2Ftext%3E%3C%2Fsvg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20180%20180%27%3E%3Crect%20width%3D%27180%27%20height%3D%27180%27%20rx%3D%2736%27%20fill%3D%27%231b365d%27%2F%3E%3Cpath%20d%3D%27M38%20132%20L38%2052%20L96%2038%20L142%2058%20L142%20132%20L92%20132%20L92%2096%20L38%20104%20Z%27%20fill%3D%27none%27%20stroke%3D%27%23f59e0b%27%20stroke-width%3D%2710%27%20stroke-linejoin%3D%27round%27%2F%3E%3Cpath%20d%3D%27M92%2096%20L142%20104%20M92%20132%20L92%2096%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%276%27%2F%3E%3Ctext%20x%3D%2764%27%20y%3D%2788%27%20font-family%3D%27Arial%27%20font-size%3D%2734%27%20font-weight%3D%27bold%27%20fill%3D%27%23ffffff%27%20text-anchor%3D%27middle%27%3EA%3C%2Ftext%3E%3C%2Fsvg%3E" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+      background-color: #0f172a;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    svg#floorplanSvg { touch-action: none; user-select: none; -webkit-user-select: none; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @media (orientation: landscape) {
+      #portraitHint { display: none !important; }
+    }
+    /* Modo Foco: só a prancha */
+    body.focus-mode > header,
+    body.focus-mode #leftToolRail,
+    body.focus-mode #portraitHint,
+    body.focus-mode #canvasHudBottom,
+    body.focus-mode #btnToggleTape { display: none !important; }
+    #btnExitFocus { display: none; }
+    body.focus-mode #btnExitFocus { display: inline-flex; }
+    body.focus-mode #canvasZoomControls { opacity: .92; }
+    #scaleBarFill { transition: width .15s ease; }
+    @media print {
+      html, body { height: auto !important; overflow: visible !important; background: #ffffff !important; }
+      .no-print { display: none !important; }
+      #viewCanvas, #mobPanelTables { display: block !important; height: auto !important; overflow: visible !important; }
+      #leftToolRail, #canvasHudBottom, #canvasZoomControls, #portraitHint, #btnExitFocus, #btnToggleTape, #scaleNorth { display: none !important; }
+      #floorplanSvg { height: 460px !important; border: 1px solid #cbd5e1 !important; }
+    }
+  </style>
+</head>
+<body class="h-[100dvh] w-screen flex flex-col overflow-hidden bg-slate-100">
+
+  <!-- TOP BAR HORIZONTAL ÚNICA (Abas + Ações Espaçadas) -->
+  <header id="appHeader" class="h-11 bg-[#1b365d] text-white px-3 flex items-center justify-between gap-3 shrink-0 no-print border-b border-slate-700 z-30">
+    <!-- Marca + Área ao Vivo -->
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="w-7 h-7 rounded-md bg-amber-600 flex items-center justify-center font-extrabold text-sm">A</div>
+      <span class="text-xs sm:text-sm font-extrabold hidden sm:inline">Arquiteto Pro</span>
+      <span id="headerLiveArea" class="px-2.5 py-0.5 text-xs font-extrabold rounded-full bg-amber-500 text-slate-950 tabular-nums">
+        36,50 m²
+      </span>
+      <span id="esquadroBadge" class="hidden xl:inline-block text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-amber-300"></span>
+    </div>
+
+    <!-- Abas Principais (Scroll horizontal suave se a tela for estreita) -->
+    <nav class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+      <button type="button" data-mob-nav="canvas" class="mob-nav-btn shrink-0 px-3 py-1.5 text-xs font-extrabold rounded-lg bg-amber-600 text-white shadow-sm">
+        📐 Planta (100%)
+      </button>
+      <button type="button" data-mob-nav="draw" class="mob-nav-btn shrink-0 px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700">
+        1. Trena &amp; Paredes
+      </button>
+      <button type="button" data-mob-nav="items" class="mob-nav-btn shrink-0 px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700">
+        2. Portas &amp; Layout
+      </button>
+      <button type="button" data-mob-nav="tables" class="mob-nav-btn shrink-0 px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700">
+        3. Áreas &amp; Materiais
+      </button>
+    </nav>
+
+    <!-- Ações Globais -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btnFocus" type="button" class="px-2.5 py-1 text-xs font-extrabold rounded-md bg-amber-600 active:bg-amber-700 text-white">
+        ⛶ Foco
+      </button>
+      <button id="btnFitView" type="button" class="px-2.5 py-1 text-xs font-bold rounded-md bg-slate-700 active:bg-slate-600 text-white">
+        Enquadrar
+      </button>
+      <button id="btnNewRoom" type="button" class="px-2.5 py-1 text-xs font-bold rounded-md bg-slate-700 active:bg-slate-600 text-white">
+        Novo / Zerar
+      </button>
+      <button id="btnResetQ10" type="button" class="hidden sm:inline-block px-2.5 py-1 text-xs font-semibold rounded-md bg-slate-700 active:bg-slate-600 text-slate-200">
+        Restaurar Quarto 10
+      </button>
+    </div>
+  </header>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900/95 text-white text-xs font-bold px-4 py-2 rounded-full shadow-2xl border border-amber-500/40 whitespace-nowrap"></div>
+
+  <!-- ÁREA PRINCIPAL -->
+  <main class="flex-1 relative overflow-hidden flex flex-col">
+
+    <!-- Título exclusivo para impressão -->
+    <div class="hidden print:block p-4 border-b-2 border-[#1b365d] mb-2">
+      <h1 id="printTitle" class="text-xl font-extrabold text-[#1b365d]">PLANTA BAIXA TÉCNICA — QUARTO Nº 10</h1>
+      <p id="printSubtitle" class="text-xs text-slate-600"></p>
+    </div>
+
+    <!-- ===================================================================
+         TELA 0: ESTÚDIO CAD HORIZONTAL (Barra Lateral Esquerda + Prancha Ampla)
+         =================================================================== -->
+    <section id="viewCanvas" class="flex-1 flex flex-row w-full h-full overflow-hidden bg-slate-50">
+
+      <!-- BARRA LATERAL ESQUERDA DE FERRAMENTAS (Confortável, sem aperto!) -->
+      <aside id="leftToolRail" class="w-20 sm:w-24 bg-white border-r border-slate-300 flex flex-col gap-1.5 p-1.5 overflow-y-auto no-scrollbar shrink-0 no-print z-20">
+        <button type="button" data-tool="select" class="tool-btn w-full py-2.5 px-1.5 text-[11px] font-extrabold rounded-xl bg-[#1b365d] text-white shadow-sm text-center leading-tight">
+          Selecionar / Mover
+        </button>
+        <button type="button" data-tool="wall" class="tool-btn w-full py-2.5 px-1.5 text-[11px] font-bold rounded-xl bg-slate-100 text-slate-800 hover:bg-slate-200 text-center leading-tight">
+          + Desenhar Parede
+        </button>
+        <button type="button" data-tool="door" class="tool-btn w-full py-2.5 px-1.5 text-[11px] font-bold rounded-xl bg-slate-100 text-slate-800 hover:bg-slate-200 text-center leading-tight">
+          + Porta
+        </button>
+        <button type="button" data-tool="window" class="tool-btn w-full py-2.5 px-1.5 text-[11px] font-bold rounded-xl bg-slate-100 text-slate-800 hover:bg-slate-200 text-center leading-tight">
+          + Janela
+        </button>
+
+        <div class="border-t border-slate-200 my-0.5"></div>
+
+        <button id="btnOrtho" type="button" class="w-full py-2 px-1 text-[11px] font-extrabold rounded-xl bg-amber-100 text-amber-900 border border-amber-300 text-center leading-tight">
+          Esquadro 90°: ON
+        </button>
+        <button id="btnToggleAngles" type="button" class="w-full py-2 px-1 text-[11px] font-bold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-center leading-tight">
+          Ângulos (°)
+        </button>
+        <button id="btnUndo" type="button" class="w-full py-2 px-1 text-[11px] font-bold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-center leading-tight mt-auto">
+          Desfazer
+        </button>
+      </aside>
+
+      <!-- ÁREA DO DESENHO (OCUPA TODO O RESTANTE DA LARGURA E ALTURA) -->
+      <div class="flex-1 relative h-full overflow-hidden bg-slate-50 flex flex-col">
+
+        <!-- Aviso discreto apenas se o celular estiver em pé (retrato) -->
+        <div id="portraitHint" class="bg-amber-50 border-b border-amber-200 px-3 py-1 flex items-center justify-between text-[11px] font-bold text-amber-900 no-print">
+          <span>💡 Gire o celular na horizontal para aproveitar toda a largura da tela.</span>
+          <button id="btnDismissHint" type="button" class="px-2 py-0.5 rounded bg-amber-200/70 text-amber-950">OK</button>
+        </div>
+
+        <!-- Barra de medida exata quando está traçando com o dedo -->
+        <div id="drawMeasureBar" class="hidden absolute top-2 left-2 right-28 z-20 bg-amber-50/95 backdrop-blur-md p-2 rounded-xl shadow-md border border-amber-300 flex flex-wrap items-center justify-between gap-2 no-print">
+          <span id="drawStatusText" class="text-xs font-bold text-amber-950">
+            Toque na grade para marcar o início da parede.
+          </span>
+          <div id="drawExactBox" class="hidden flex items-center gap-1.5">
+            <label for="drawExactLen" class="text-xs font-bold text-amber-950 shrink-0">Medida (m):</label>
+            <input id="drawExactLen" type="text" inputmode="decimal" step="0.01" min="0.2" placeholder="3,65" class="w-20 rounded-lg border border-amber-400 px-2 py-1 text-xs font-extrabold tabular-nums bg-white" />
+            <button id="btnConfirmDrawLen" type="button" class="px-3 py-1 text-xs font-extrabold rounded-lg bg-[#1b365d] text-white">
+              Aplicar
+            </button>
+            <button id="btnCancelDraw" type="button" class="px-2.5 py-1 text-xs font-bold rounded-lg bg-slate-200 text-slate-700">
+              Cancelar
+            </button>
+          </div>
+        </div>
+
+        <!-- CANVAS SVG WIDESCREEN -->
+        <svg id="floorplanSvg" viewBox="0 0 880 480" preserveAspectRatio="xMidYMid meet" class="flex-1 w-full h-full block cursor-crosshair"></svg>
+
+        <!-- Carimbo discreto: norte + barra de escala -->
+        <div id="scaleNorth" class="absolute left-2.5 top-14 z-20 flex items-center gap-2 bg-white/90 backdrop-blur-md px-2.5 py-1.5 rounded-xl shadow-md border border-slate-200 no-print pointer-events-none">
+          <span class="text-[11px] font-extrabold text-[#1b365d]">↑ N</span>
+          <span class="flex items-center gap-1">
+            <span id="scaleBarFill" class="block h-[5px] bg-[#1b365d] rounded-sm" style="width:34px"></span>
+            <span class="text-[11px] font-bold text-slate-600 tabular-nums">1 m</span>
+          </span>
+        </div>
+
+        <button id="btnExitFocus" type="button" class="absolute left-2.5 bottom-2.5 z-30 items-center gap-1 px-3 py-2 text-xs font-extrabold rounded-xl bg-[#1b365d] text-white shadow-xl border border-amber-500/60 no-print">
+          ⛶ Sair do Foco
+        </button>
+
+        <button id="btnToggleTape" type="button" class="absolute left-2.5 bottom-2.5 z-30 px-3 py-2 text-xs font-extrabold rounded-xl bg-slate-900/90 text-amber-400 shadow-xl border border-slate-700 no-print">
+          📏 Trena
+        </button>
+
+        <!-- CONTROLES DE ZOOM E MOVER TELA (Canto Superior Direito, fora do caminho!) -->
+        <div id="canvasZoomControls" class="absolute right-2.5 top-2.5 z-20 flex items-center gap-1.5 bg-white/95 backdrop-blur-md p-1.5 rounded-xl shadow-md border border-slate-200 no-print">
+          <button id="btnPanMode" type="button" class="px-2.5 py-1.5 text-xs font-extrabold rounded-lg bg-slate-100 text-slate-700 active:bg-slate-200">
+            ✋ Mover Tela
+          </button>
+          <button id="btnZoomOut" type="button" class="w-8 h-8 flex items-center justify-center text-base font-extrabold rounded-lg bg-slate-100 text-slate-800 active:bg-slate-200">−</button>
+          <button id="btnZoomReset" type="button" class="px-2 py-1 text-xs font-extrabold rounded bg-slate-50 text-[#1b365d] tabular-nums">100%</button>
+          <button id="btnZoomIn" type="button" class="w-8 h-8 flex items-center justify-center text-base font-extrabold rounded-lg bg-slate-100 text-slate-800 active:bg-slate-200">+</button>
+        </div>
+
+        <!-- DOCK INFERIOR ESPAÇOSO (Trena Rápida + Editor de Parede Tocada) -->
+        <div id="canvasHudBottom" class="absolute bottom-2 left-2 right-2 z-20 flex flex-col gap-1.5 pointer-events-none no-print">
+
+          <!-- Pop-up da Parede Selecionada -->
+          <div id="floatingWallPopup" class="hidden self-center w-full max-w-2xl bg-white/95 backdrop-blur-md p-2.5 rounded-xl shadow-xl border-2 border-amber-500 pointer-events-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0"></span>
+                <input id="selWallLabel" type="text" class="w-32 sm:w-40 rounded-lg border border-slate-300 px-2 py-1 text-xs font-extrabold text-[#1b365d] bg-slate-50" />
+                <span id="selectedWallBadge" class="hidden">Selecionada</span>
+                <span id="selWallAngle" class="text-xs font-bold text-slate-500 tabular-nums"></span>
+              </div>
+
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold text-slate-600">Trena (m):</span>
+                <input id="selWallLength" type="text" inputmode="decimal" step="0.01" min="0.2" class="w-20 rounded-lg border-2 border-amber-400 px-2 py-1 text-sm font-extrabold tabular-nums bg-white" />
+                <button id="btnApplyWallLen" type="button" class="px-3 py-1.5 text-xs font-extrabold rounded-lg bg-amber-600 text-white active:bg-amber-700">OK</button>
+                <button id="btnSplitWall" type="button" class="px-2.5 py-1.5 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 active:bg-slate-200">Dividir ao Meio</button>
+                <button id="btnDeleteWall" type="button" class="px-2.5 py-1.5 text-xs font-bold rounded-lg bg-red-50 text-red-700 active:bg-red-100">Apagar Parede</button>
+                <button id="btnCloseWallPopup" type="button" class="px-2 py-1.5 text-xs font-extrabold rounded-lg bg-slate-200 text-slate-700">✕</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Barra Horizontal de Trena Rápida (Espaçosa em Paisagem!) -->
+          <div id="quickTapeBar" class="self-center w-full max-w-3xl bg-slate-900/90 backdrop-blur-md text-white px-3 py-2 rounded-xl shadow-xl border border-slate-700 pointer-events-auto">
+            <div class="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-xs font-extrabold text-amber-400">Trena:</span>
+                <input id="quickStepLen" type="text" inputmode="decimal" step="0.01" min="0.2" value="3,15" class="w-20 rounded-lg border border-amber-400 px-2.5 py-1.5 text-xs font-extrabold tabular-nums text-slate-900 bg-white" />
+                <span class="text-xs font-bold text-slate-300">m</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-dir="up" class="dir-btn px-3 py-1.5 text-xs font-extrabold rounded-lg bg-slate-800 active:bg-amber-600 hover:bg-slate-700 border border-slate-600">↑ Cima</button>
+                <button type="button" data-dir="right" class="dir-btn px-3 py-1.5 text-xs font-extrabold rounded-lg bg-slate-800 active:bg-amber-600 hover:bg-slate-700 border border-slate-600">→ Dir</button>
+                <button type="button" data-dir="down" class="dir-btn px-3 py-1.5 text-xs font-extrabold rounded-lg bg-slate-800 active:bg-amber-600 hover:bg-slate-700 border border-slate-600">↓ Baixo</button>
+                <button type="button" data-dir="left" class="dir-btn px-3 py-1.5 text-xs font-extrabold rounded-lg bg-slate-800 active:bg-amber-600 hover:bg-slate-700 border border-slate-600">← Esq</button>
+              </div>
+              <button id="btnCloseLoop" type="button" class="shrink-0 px-3 py-1.5 text-xs font-extrabold rounded-lg bg-amber-600 active:bg-amber-700 text-white">
+                Fechar Ambiente no Ponto Inicial
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TELA 1: CONFIGURAÇÕES DO PROJETO & GERADOR 4 LADOS
+         =================================================================== -->
+    <section id="mobPanelDraw" class="hidden flex-1 overflow-y-auto p-3 sm:p-5 space-y-4 max-w-4xl mx-auto w-full no-print">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-extrabold text-[#1b365d] uppercase">Dados do Quarto / Suíte</h2>
+          <div class="flex items-center gap-2">
+            <select id="savedSuitesSelect" class="rounded-lg border border-slate-300 text-xs font-bold text-slate-800 px-3 py-1.5 bg-slate-50">
+              <option value="q10">Quarto nº 10 (Padrão)</option>
+            </select>
+            <button id="btnSaveSuite" type="button" class="px-3.5 py-1.5 text-xs font-extrabold rounded-lg bg-emerald-600 text-white active:bg-emerald-700">
+              Salvar Suíte
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="roomName" class="block text-xs font-bold text-slate-600 mb-1">Nome / Nº do Quarto</label>
+            <input id="roomName" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold" />
+          </div>
+          <div>
+            <label for="ceilingHeight" class="block text-xs font-bold text-slate-600 mb-1">Pé-direito (m)</label>
+            <input id="ceilingHeight" type="text" inputmode="decimal" step="0.01" min="0.5" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold tabular-nums" />
+          </div>
+          <div>
+            <label for="wastePct" class="block text-xs font-bold text-slate-600 mb-1">Margem de Perda Piso (%)</label>
+            <input id="wastePct" type="text" inputmode="numeric" step="1" min="0" max="50" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold tabular-nums" />
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-extrabold text-[#1b365d] uppercase">Gerador Rápido por 4 Lados (Trena)</h2>
+            <p class="text-xs text-slate-500">Digite os 4 lados medidos do Quarto e do Banheiro (mesmo fora de esquadro):</p>
+          </div>
+          <button id="btnToggleQuickMold" type="button" class="hidden text-xs font-bold text-amber-700 underline">
+            Gerador 4 Lados (Trena)
+          </button>
+        </div>
+
+        <div id="quickMoldBox" class="space-y-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label for="qmTop" class="block text-xs font-bold text-slate-600 mb-1">Quarto Topo (m)</label>
+              <input id="qmTop" type="text" inputmode="decimal" step="0.01" value="3,15" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-extrabold tabular-nums bg-white" />
+            </div>
+            <div>
+              <label for="qmDiv" class="block text-xs font-bold text-slate-600 mb-1">Divisória Central (m)</label>
+              <input id="qmDiv" type="text" inputmode="decimal" step="0.01" value="3,65" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-extrabold tabular-nums bg-white" />
+            </div>
+            <div>
+              <label for="qmLeft" class="block text-xs font-bold text-slate-600 mb-1">Quarto Esq. (m)</label>
+              <input id="qmLeft" type="text" inputmode="decimal" step="0.01" value="6,12" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-extrabold tabular-nums bg-white" />
+            </div>
+            <div>
+              <label for="qmRight" class="block text-xs font-bold text-slate-600 mb-1">Quarto Dir. (m)</label>
+              <input id="qmRight" type="text" inputmode="decimal" step="0.01" value="6,87" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-extrabold tabular-nums bg-white" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3 pt-2 border-t border-slate-200">
+            <div>
+              <label for="qmBLeft" class="block text-xs font-bold text-slate-600 mb-1">Banheiro Esq. (m)</label>
+              <input id="qmBLeft" type="text" inputmode="decimal" step="0.01" value="4,40" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-extrabold tabular-nums bg-white" />
+            </div>
+            <div>
+              <label for="qmBRight" class="block text-xs font-bold text-slate-600 mb-1">Banheiro Dir. (m)</label>
+              <input id="qmBRight" type="text" inputmode="decimal" step="0.01" value="4,32" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-extrabold tabular-nums bg-white" />
+            </div>
+            <div>
+              <label for="qmBBottom" class="block text-xs font-bold text-slate-600 mb-1">Banheiro Fundo (m)</label>
+              <input id="qmBBottom" type="text" inputmode="decimal" step="0.01" value="3,05" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-extrabold tabular-nums bg-white" />
+            </div>
+          </div>
+
+          <button id="btnGenerateMold" type="button" class="w-full py-2.5 text-xs font-extrabold rounded-xl bg-[#1b365d] text-white active:bg-slate-800 shadow">
+            Gerar Planta com Essas Medidas
+          </button>
+        </div>
+      </div>
+
+      <div id="wallEditorEmpty" class="hidden"></div>
+      <div id="wallEditorActive" class="hidden"></div>
+    </section>
+
+    <!-- ===================================================================
+         TELA 2: PORTAS, JANELAS, AMBIENTES E MOBILIÁRIO
+         =================================================================== -->
+    <section id="mobPanelItems" class="hidden flex-1 overflow-y-auto p-3 sm:p-5 space-y-4 max-w-4xl mx-auto w-full no-print">
+
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-extrabold text-[#1b365d] uppercase">Portas e Janelas</h2>
+            <p class="text-xs text-slate-500">Adicione vãos e ajuste largura, altura, posição e lado de abertura:</p>
+          </div>
+          <button id="btnAddOpening" type="button" class="px-4 py-2 text-xs font-extrabold rounded-xl bg-[#1b365d] text-white active:bg-slate-800">
+            + Adicionar
+          </button>
+        </div>
+        <div id="openingsList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
+        <div>
+          <h2 class="text-sm font-extrabold text-[#1b365d] uppercase mb-2">Ambientes Fechados Detectados (m²)</h2>
+          <div id="roomsList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200">
+          <h2 class="text-sm font-extrabold text-[#1b365d] uppercase mb-2">Inserir Muretas, Louças e Layout</h2>
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-3">
+            <button type="button" data-add-item="mureta" class="add-item-btn py-2.5 px-2 text-xs font-bold rounded-xl bg-slate-100 active:bg-slate-200 text-slate-800 border border-slate-200">+ Mureta/Box</button>
+            <button type="button" data-add-item="cama" class="add-item-btn py-2.5 px-2 text-xs font-bold rounded-xl bg-slate-100 active:bg-slate-200 text-slate-800 border border-slate-200">+ Cama Queen</button>
+            <button type="button" data-add-item="hidro" class="add-item-btn py-2.5 px-2 text-xs font-bold rounded-xl bg-slate-100 active:bg-slate-200 text-slate-800 border border-slate-200">+ Hidro/Banh.</button>
+            <button type="button" data-add-item="vaso" class="add-item-btn py-2.5 px-2 text-xs font-bold rounded-xl bg-slate-100 active:bg-slate-200 text-slate-800 border border-slate-200">+ Vaso Sanit.</button>
+            <button type="button" data-add-item="cuba" class="add-item-btn py-2.5 px-2 text-xs font-bold rounded-xl bg-slate-100 active:bg-slate-200 text-slate-800 border border-slate-200">+ Bancada/Pia</button>
+            <button type="button" data-add-item="ecxus" class="add-item-btn py-2.5 px-2 text-xs font-bold rounded-xl bg-amber-50 active:bg-amber-100 text-amber-900 border border-amber-300">+ Ponto Ecxus</button>
+          </div>
+          <div id="itemsList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===================================================================
+         TELA 3: TABELAS DE ÁREAS, ORÇAMENTO E EXPORTAÇÃO
+         =================================================================== -->
+    <section id="mobPanelTables" class="hidden flex-1 overflow-y-auto p-3 sm:p-5 space-y-4 max-w-5xl mx-auto w-full">
+
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <div class="bg-white rounded-xl border border-slate-200 p-3 card-shadow">
+          <div class="text-[11px] font-bold text-slate-500 uppercase">Área Total</div>
+          <div id="kpiTotalArea" class="text-lg font-extrabold text-[#1b365d] tabular-nums">0,00 m²</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3 card-shadow">
+          <div id="kpiRoom1Label" class="text-[11px] font-bold text-slate-500 uppercase truncate">Ambiente 1</div>
+          <div id="kpiQuartoArea" class="text-lg font-extrabold text-amber-700 tabular-nums">0,00 m²</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3 card-shadow">
+          <div id="kpiRoom2Label" class="text-[11px] font-bold text-slate-500 uppercase truncate">Ambiente 2</div>
+          <div id="kpiBanheiroArea" class="text-lg font-extrabold text-amber-700 tabular-nums">0,00 m²</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3 card-shadow">
+          <div id="kpiWasteLabel" class="text-[11px] font-bold text-slate-500 uppercase">Piso +10%</div>
+          <div id="kpiTotalWaste" class="text-lg font-extrabold text-[#1b365d] tabular-nums">0,00 m²</div>
+        </div>
+        <div class="col-span-2 sm:col-span-1 bg-white rounded-xl border border-slate-200 p-3 card-shadow">
+          <div class="text-[11px] font-bold text-slate-500 uppercase">Paredes Líq.</div>
+          <div id="kpiNetWall" class="text-lg font-extrabold text-[#1b365d] tabular-nums">0,00 m²</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2.5 no-print">
+        <button id="btnCopyWhatsapp" type="button" class="px-4 py-2 text-xs font-extrabold rounded-xl bg-emerald-700 text-white active:bg-emerald-800 shadow-sm">
+          Copiar Resumo
+        </button>
+        <button id="btnExportCsv" type="button" class="px-4 py-2 text-xs font-extrabold rounded-xl bg-white text-[#1b365d] border border-slate-300 active:bg-slate-100 shadow-sm">
+          Baixar Planilha (.CSV)
+        </button>
+        <button id="btnPrint" type="button" class="px-4 py-2 text-xs font-extrabold rounded-xl bg-amber-600 text-white active:bg-amber-700 shadow-sm">
+          Imprimir / Salvar PDF
+        </button>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm card-shadow">
+        <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3 mb-3 no-print">
+          <button type="button" data-tab="m2" class="tab-btn px-3.5 py-2 text-xs font-bold rounded-lg bg-[#1b365d] text-white">
+            Metros Quadrados (m²)
+          </button>
+          <button type="button" data-tab="linear" class="tab-btn px-3.5 py-2 text-xs font-bold rounded-lg bg-slate-100 text-slate-700">
+            Metros Lineares (m)
+          </button>
+          <button type="button" data-tab="materiais" class="tab-btn px-3.5 py-2 text-xs font-bold rounded-lg bg-slate-100 text-slate-700">
+            Estimativa de Materiais
+          </button>
+        </div>
+
+        <div id="tab-m2" class="tab-panel overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="bg-[#1b365d] text-white">
+                <th class="p-2.5 rounded-tl-md">Parede</th>
+                <th class="p-2.5 text-right">Comp. × Pé-Dir.</th>
+                <th class="p-2.5 text-right">Área Bruta</th>
+                <th class="p-2.5 text-right">Vãos</th>
+                <th class="p-2.5 text-right rounded-tr-md">Área Líquida</th>
+              </tr>
+            </thead>
+            <tbody id="tableM2Body" class="divide-y divide-slate-200 tabular-nums"></tbody>
+          </table>
+        </div>
+
+        <div id="tab-linear" class="tab-panel hidden overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="bg-[#1b365d] text-white">
+                <th class="p-2.5 rounded-tl-md">Parede</th>
+                <th class="p-2.5 text-right">Bruto (m)</th>
+                <th class="p-2.5 text-right">Largura Vãos</th>
+                <th class="p-2.5 text-right rounded-tr-md">Sobra Linear</th>
+              </tr>
+            </thead>
+            <tbody id="tableLinearBody" class="divide-y divide-slate-200 tabular-nums"></tbody>
+          </table>
+        </div>
+
+        <div id="tab-materiais" class="tab-panel hidden space-y-3">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
+            <div>
+              <label for="boxCoverage" class="block text-[11px] font-semibold text-slate-600 mb-1">Caixa Piso (m²/cx)</label>
+              <input id="boxCoverage" type="text" inputmode="decimal" step="0.1" min="0.5" value="2,0" class="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-bold tabular-nums bg-white" />
+            </div>
+            <div>
+              <label for="tilePriceM2" class="block text-[11px] font-semibold text-slate-600 mb-1">Preço Piso (R$/m²)</label>
+              <input id="tilePriceM2" type="text" inputmode="decimal" step="1" min="0" value="64,90" class="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-bold tabular-nums bg-white" />
+            </div>
+            <div>
+              <label for="paintYield" class="block text-[11px] font-semibold text-slate-600 mb-1">Rend. Tinta (m²/L)</label>
+              <input id="paintYield" type="text" inputmode="decimal" step="0.5" min="1" value="10,0" class="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-bold tabular-nums bg-white" />
+            </div>
+            <div>
+              <label for="paintCoats" class="block text-[11px] font-semibold text-slate-600 mb-1">Demãos de Tinta</label>
+              <input id="paintCoats" type="text" inputmode="numeric" step="1" min="1" max="5" value="2" class="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-bold tabular-nums bg-white" />
+            </div>
+          </div>
+          <div id="materialsGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // MOTOR CAD VETORIAL WIDESCREEN (880 x 480)
+    // =========================================================================
+    const PX_PER_M = 34;
+    const SNAP_NODE_M = 0.35;
+    const VB_BASE_W = 880;
+    const VB_BASE_H = 480;
+
+    const ITEM_PRESETS = {
+      mureta: { label: 'Mureta / Box', w: 0.99, d: 0.15, h: 1.35, color: '#cbd5e1' },
+      cama:   { label: 'Cama Queen',   w: 1.58, d: 1.98, h: 0.65, color: '#e0e7ff' },
+      hidro:  { label: 'Hidro / Banh.',w: 1.50, d: 1.20, h: 0.60, color: '#bae6fd' },
+      vaso:   { label: 'Vaso Sanit.',  w: 0.45, d: 0.65, h: 0.78, color: '#f1f5f9' },
+      cuba:   { label: 'Bancada / Pia',w: 0.90, d: 0.50, h: 0.85, color: '#e2e8f0' },
+      ecxus:  { label: 'Automação Ecxus', w: 0.35, d: 0.35, h: 1.20, color: '#fef3c7' }
+    };
+
+    // Quadrilátero com os 4 lados EXATOS da trena e área máxima (cíclico):
+    // a divisória fica horizontal; o vértice esquerdo gira em torno dela e o
+    // direito é a interseção dos círculos (topo/fundo x lado direito).
+    function solveQuadExact(topLen, divLen, leftLen, rightLen, sign) {
+      function candidate(theta) {
+        const p = { x: leftLen * Math.cos(theta), y: sign * leftLen * Math.sin(theta) };
+        const dx = divLen - p.x;
+        const dy = -p.y;
+        const d = Math.hypot(dx, dy);
+        if (d > topLen + rightLen || d < Math.abs(topLen - rightLen) || d === 0) return null;
+        const a = (topLen * topLen - rightLen * rightLen + d * d) / (2 * d);
+        const h2 = topLen * topLen - a * a;
+        if (h2 < -1e-9) return null;
+        const h = Math.sqrt(Math.max(0, h2));
+        const xm = p.x + a * dx / d;
+        const ym = p.y + a * dy / d;
+        const cands = [
+          { x: xm - h * dy / d, y: ym + h * dx / d },
+          { x: xm + h * dy / d, y: ym - h * dx / d }
+        ];
+        const q = cands.reduce((best, c) =>
+          (sign * c.y > sign * best.y || (sign * c.y === sign * best.y && c.x > best.x)) ? c : best);
+        if (sign * q.y <= 0) return null;
+        const pts = [{ x: 0, y: 0 }, { x: divLen, y: 0 }, q, p];
+        let twice = 0;
+        for (let i = 0; i < 4; i++) {
+          const u = pts[i], v = pts[(i + 1) % 4];
+          twice += u.x * v.y - v.x * u.y;
+        }
+        return { area: Math.abs(twice) / 2, theta, left: p, right: q };
+      }
+      let best = null;
+      const steps = 720;
+      for (let i = 0; i <= steps; i++) {
+        const theta = (10 + 160 * i / steps) * Math.PI / 180;
+        const r = candidate(theta);
+        if (r && (!best || r.area > best.area)) best = r;
+      }
+      if (!best) return null;
+      let step = 160 / steps * Math.PI / 180;
+      for (let iter = 0; iter < 90; iter++) {
+        let improved = false;
+        [best.theta - step, best.theta + step].forEach((theta) => {
+          const r = candidate(theta);
+          if (r && r.area > best.area) { best = r; improved = true; }
+        });
+        if (!improved) step /= 2;
+      }
+      return best;
+    }
+
+    function buildGeometryFrom4Sides(qTop, divWall, qLeft, qRight, bLeft, bRight, bBottom) {
+      const cx = 12.8;
+      const divY = 7.40;
+      const room = solveQuadExact(qTop, divWall, qLeft, qRight, -1);
+      const bath = solveQuadExact(bBottom, divWall, bLeft, bRight, 1);
+      let raw;
+      if (room && bath) {
+        raw = [room.left, room.right, { x: 0, y: 0 }, { x: divWall, y: 0 }, bath.left, bath.right];
+      } else {
+        // Medidas impossíveis de fechar: aproximação antiga, sem quebrar a tela.
+        const qAvgH = (qLeft + qRight) / 2;
+        const bAvgH = (bLeft + bRight) / 2;
+        const qDiff = (qRight - qLeft) / 2;
+        const bDiff = (bRight - bLeft) / 2;
+        raw = [
+          { x: divWall / 2 - qTop / 2, y: -qAvgH + qDiff },
+          { x: divWall / 2 + qTop / 2, y: -qAvgH - qDiff },
+          { x: 0, y: 0 },
+          { x: divWall, y: 0 },
+          { x: divWall / 2 - bBottom / 2, y: bAvgH - bDiff },
+          { x: divWall / 2 + bBottom / 2, y: bAvgH + bDiff }
+        ];
+      }
+      const offX = cx - divWall / 2;
+      const node = (id, p) => ({
+        id,
+        x: Number((p.x + offX).toFixed(3)),
+        y: Number((p.y + divY).toFixed(3))
+      });
+      return {
+        nodes: [
+          node('n1', raw[0]), node('n2', raw[1]), node('n3', raw[2]),
+          node('n4', raw[3]), node('n5', raw[4]), node('n6', raw[5])
+        ],
+        walls: [
+          { id: 'w1', n1: 'n1', n2: 'n2', label: 'Quarto - Topo' },
+          { id: 'w2', n1: 'n2', n2: 'n4', label: 'Quarto - Direita' },
+          { id: 'w3', n1: 'n4', n2: 'n3', label: 'Divisória Central' },
+          { id: 'w4', n1: 'n3', n2: 'n1', label: 'Quarto - Esquerda' },
+          { id: 'w5', n1: 'n4', n2: 'n6', label: 'Banheiro - Direita' },
+          { id: 'w6', n1: 'n6', n2: 'n5', label: 'Banheiro - Fundo' },
+          { id: 'w7', n1: 'n5', n2: 'n3', label: 'Banheiro - Esquerda' }
+        ]
+      };
+    }
+
+    function getDefaultQ10() {
+      const geo = buildGeometryFrom4Sides(3.15, 3.65, 6.12, 6.87, 4.40, 4.32, 3.05);
+      return {
+        roomName: 'Quarto nº 10',
+        ceilingHeight: 2.40,
+        wastePct: 10,
+        roomNames: ['Quarto 10', 'Banheiro'],
+        nodes: geo.nodes,
+        walls: geo.walls,
+        openings: [
+          { id: 'op1', code: 'P1', type: 'Porta', wallId: 'w4', w: 0.80, h: 2.06, offset: 0.16, flip: false },
+          { id: 'op2', code: 'P2', type: 'Porta', wallId: 'w3', w: 0.70, h: 2.10, offset: 0.16, flip: false },
+          { id: 'op3', code: 'J1', type: 'Janela', wallId: 'w3', w: 1.50, h: 1.47, offset: 0.55, flip: false }
+        ],
+        items: [
+          { id: 'it1', type: 'mureta', label: 'Mureta / Box', x: 12.75, y: 10.55, w: 0.99, d: 0.15, h: 1.35, color: '#cbd5e1' }
+        ]
+      };
+    }
+
+    let state = loadState();
+    state = normalizeState(state);
+    let savedSuites = loadSavedSuites();
+    let historyStack = [];
+    let activeTool = 'select';
+    let orthoEnabled = true;
+    let showAngles = true;
+    let panMode = false;
+    let zoomLevel = 1.0;
+    let viewBox = { x: 0, y: 0, w: VB_BASE_W, h: VB_BASE_H };
+    let isPanning = false;
+    let panStartClient = { x: 0, y: 0 };
+    let panStartVb = { x: 0, y: 0 };
+    let selectedWallId = null;
+    let draggingNodeId = null;
+    let draggingItemId = null;
+    let drawStart = null;
+    let hoverPt = null;
+    let activeTab = 'm2';
+
+    function updateScaleBar() {
+      const svg = document.getElementById('floorplanSvg');
+      const fill = document.getElementById('scaleBarFill');
+      if (!svg || !fill || !viewBox.w) return;
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width) return;
+      const pxPerMeter = rect.width / viewBox.w * PX_PER_M;
+      fill.style.width = `${Math.max(12, Math.min(90, pxPerMeter))}px`;
+    }
+
+    function updateSvgViewBox() {
+      const svg = document.getElementById('floorplanSvg');
+      svg.setAttribute('viewBox', `${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`);
+      document.getElementById('btnZoomReset').textContent = `${Math.round(zoomLevel * 100)}%`;
+      updateScaleBar();
+    }
+
+    function applyZoom(factor) {
+      zoomLevel = Math.max(0.5, Math.min(2.8, zoomLevel * factor));
+      const newW = VB_BASE_W / zoomLevel;
+      const newH = VB_BASE_H / zoomLevel;
+      const cx = viewBox.x + viewBox.w / 2;
+      const cy = viewBox.y + viewBox.h / 2;
+      viewBox = { x: cx - newW / 2, y: cy - newH / 2, w: newW, h: newH };
+      updateSvgViewBox();
+    }
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem('arquiteto_cad_state_v2');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && Array.isArray(parsed.nodes) && Array.isArray(parsed.walls)) {
+            return normalizeState(parsed);
+          }
+        }
+      } catch (e) {}
+      return getDefaultQ10();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem('arquiteto_cad_state_v2', JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function loadSavedSuites() {
+      try {
+        const raw = localStorage.getItem('arquiteto_saved_suites_v2');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            const out = {};
+            Object.entries(parsed).forEach(([k, v]) => { out[k] = normalizeState(v); });
+            if (Object.keys(out).length) return out;
+          }
+        }
+      } catch (e) {}
+      return { q10: getDefaultQ10() };
+    }
+
+    function persistSavedSuites() {
+      try {
+        localStorage.setItem('arquiteto_saved_suites_v2', JSON.stringify(savedSuites));
+      } catch (e) {}
+    }
+
+    function renderSuitesDropdown(selectedKey) {
+      const sel = document.getElementById('savedSuitesSelect');
+      const entries = Object.entries(savedSuites);
+      sel.innerHTML = entries.map(([key, val]) =>
+        `<option value="${escapeHtml(key)}" class="text-slate-900">${escapeHtml(val.roomName || key)}</option>`
+      ).join('');
+      if (selectedKey && savedSuites[selectedKey]) sel.value = selectedKey;
+    }
+
+    function pushHistory() {
+      historyStack.push(JSON.stringify(state));
+      if (historyStack.length > 30) historyStack.shift();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function parseNum(value) {
+      if (typeof value === 'number') return value;
+      let t = String(value ?? '').trim().replace(/\s+/g, '');
+      if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+      return parseFloat(t);
+    }
+
+    function fmt(num, dec = 2) {
+      const val = Number.isFinite(num) ? num : 0;
+      return val.toFixed(dec).replace('.', ',');
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function normalizeState(raw) {
+      const base = getDefaultQ10();
+      const st = (raw && typeof raw === 'object') ? raw : {};
+      return {
+        roomName: typeof st.roomName === 'string' && st.roomName.trim() ? st.roomName : base.roomName,
+        ceilingHeight: Number.isFinite(+st.ceilingHeight) && +st.ceilingHeight > 0 ? +st.ceilingHeight : base.ceilingHeight,
+        wastePct: Number.isFinite(+st.wastePct) && +st.wastePct >= 0 ? +st.wastePct : base.wastePct,
+        roomNames: Array.isArray(st.roomNames) ? st.roomNames.map(v => String(v ?? '')) : [],
+        nodes: Array.isArray(st.nodes) ? st.nodes.filter(n => n && n.id && Number.isFinite(+n.x) && Number.isFinite(+n.y))
+          .map(n => ({ id: String(n.id), x: +n.x, y: +n.y })) : [],
+        walls: Array.isArray(st.walls) ? st.walls.filter(w => w && w.id && w.n1 && w.n2)
+          .map(w => ({ id: String(w.id), n1: String(w.n1), n2: String(w.n2), label: String(w.label ?? '') })) : [],
+        openings: Array.isArray(st.openings) ? st.openings.filter(o => o && o.id && o.wallId)
+          .map(o => ({ id: String(o.id), code: String(o.code ?? ''), type: o.type === 'Janela' ? 'Janela' : 'Porta',
+            wallId: String(o.wallId), w: Math.max(0.1, +o.w || 0.8), h: Math.max(0.1, +o.h || 2.1),
+            offset: Math.min(0.95, Math.max(0, Number.isFinite(+o.offset) ? +o.offset : 0.35)), flip: !!o.flip })) : [],
+        items: Array.isArray(st.items) ? st.items.filter(it => it && it.id)
+          .map(it => ({ id: String(it.id), type: String(it.type ?? 'item'), label: String(it.label ?? 'Item'),
+            x: +it.x || 0, y: +it.y || 0, w: Math.max(0.05, +it.w || 0.5), d: Math.max(0.05, +it.d || 0.5),
+            h: Math.max(0, +it.h || 0), color: /^#[0-9a-fA-F]{3,8}$/.test(it.color || '') ? it.color : '#cbd5e1' })) : []
+      };
+    }
+
+    function getNode(id) {
+      return state.nodes.find(n => n.id === id);
+    }
+
+    function wallLength(w) {
+      const a = getNode(w.n1);
+      const b = getNode(w.n2);
+      if (!a || !b) return 0;
+      return Math.hypot(b.x - a.x, b.y - a.y);
+    }
+
+    function detectClosedRooms() {
+      const adj = new Map();
+      state.nodes.forEach(n => adj.set(n.id, []));
+      state.walls.forEach(w => {
+        const a = getNode(w.n1);
+        const b = getNode(w.n2);
+        if (!a || !b || a.id === b.id) return;
+        adj.get(a.id).push({ to: b.id, ang: Math.atan2(b.y - a.y, b.x - a.x), wallId: w.id });
+        adj.get(b.id).push({ to: a.id, ang: Math.atan2(a.y - b.y, a.x - b.x), wallId: w.id });
+      });
+
+      for (const list of adj.values()) {
+        list.sort((e1, e2) => e1.ang - e2.ang);
+      }
+
+      const visited = new Set();
+      const rooms = [];
+      const seenKeys = new Set();
+
+      for (const w of state.walls) {
+        const dirs = [[w.n1, w.n2], [w.n2, w.n1]];
+        for (const [startU, startV] of dirs) {
+          const edgeKey = `${startU}->${startV}`;
+          if (visited.has(edgeKey)) continue;
+
+          const cycle = [];
+          let currU = startU;
+          let currV = startV;
+          let steps = 0;
+          let closed = false;
+
+          while (steps < 30) {
+            visited.add(`${currU}->${currV}`);
+            cycle.push(currU);
+
+            const neighbors = adj.get(currV) || [];
+            if (neighbors.length < 2) break;
+            const backIdx = neighbors.findIndex(e => e.to === currU);
+            if (backIdx === -1) break;
+
+            const nextEdge = neighbors[(backIdx - 1 + neighbors.length) % neighbors.length];
+            currU = currV;
+            currV = nextEdge.to;
+            steps++;
+
+            if (currU === startU && currV === startV) {
+              closed = true;
+              break;
+            }
+          }
+
+          if (closed && cycle.length >= 3) {
+            const pts = cycle.map(id => getNode(id)).filter(Boolean);
+            if (pts.length !== cycle.length) continue;
+
+            let signedArea = 0;
+            let cx = 0, cy = 0;
+            let perim = 0;
+            const cornerAngles = [];
+
+            for (let i = 0; i < pts.length; i++) {
+              const pPrev = pts[(i - 1 + pts.length) % pts.length];
+              const pCurr = pts[i];
+              const pNext = pts[(i + 1) % pts.length];
+
+              signedArea += (pCurr.x * pNext.y - pNext.x * pCurr.y);
+              perim += Math.hypot(pNext.x - pCurr.x, pNext.y - pCurr.y);
+              cx += pCurr.x;
+              cy += pCurr.y;
+
+              const v1x = pPrev.x - pCurr.x;
+              const v1y = pPrev.y - pCurr.y;
+              const v2x = pNext.x - pCurr.x;
+              const v2y = pNext.y - pCurr.y;
+              const dot = v1x * v2x + v1y * v2y;
+              const mag = Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y) || 1;
+              const deg = Math.round((Math.acos(Math.max(-1, Math.min(1, dot / mag))) * 180) / Math.PI);
+              cornerAngles.push({ x: pCurr.x, y: pCurr.y, deg });
+            }
+            signedArea *= 0.5;
+
+            if (signedArea > 0.15) {
+              const sortedKey = [...cycle].sort().join(',');
+              if (!seenKeys.has(sortedKey)) {
+                seenKeys.add(sortedKey);
+                rooms.push({
+                  idx: rooms.length,
+                  name: state.roomNames[rooms.length] || `Ambiente ${rooms.length + 1}`,
+                  nodeIds: cycle,
+                  pts,
+                  area: signedArea,
+                  perim,
+                  cx: cx / pts.length,
+                  cy: cy / pts.length,
+                  cornerAngles
+                });
+              }
+            }
+          }
+        }
+      }
+      return rooms;
+    }
+
+    function computeMetrics() {
+      const h = state.ceilingHeight || 0;
+      const wasteFactor = 1 + (state.wastePct || 0) / 100;
+      const rooms = detectClosedRooms();
+
+      const totalArea = rooms.reduce((acc, r) => acc + r.area, 0);
+      const totalWaste = totalArea * wasteFactor;
+
+      let totalWallGross = 0;
+      let totalWallNet = 0;
+      let totalPerim = 0;
+      let totalLinearNet = 0;
+
+      const wallRows = state.walls.map((w, idx) => {
+        const len = wallLength(w);
+        const ops = state.openings.filter(o => o.wallId === w.id);
+        const opLinear = ops.reduce((acc, o) => acc + (o.w || 0), 0);
+        const opArea = ops.reduce((acc, o) => acc + (o.w || 0) * (o.h || 0), 0);
+        const grossArea = len * h;
+        const netArea = Math.max(0, grossArea - opArea);
+        const netLinear = Math.max(0, len - opLinear);
+        const opTags = ops.map(o => o.code).join(' + ');
+
+        totalWallGross += grossArea;
+        totalWallNet += netArea;
+        totalPerim += len;
+        totalLinearNet += netLinear;
+
+        return {
+          id: w.id,
+          name: w.label || `Parede ${idx + 1}`,
+          len,
+          grossArea,
+          opArea,
+          netArea,
+          opLinear,
+          netLinear,
+          opTags
+        };
+      });
+
+      const muretasArea = (state.items || [])
+        .filter(it => it.type === 'mureta')
+        .reduce((acc, it) => acc + (it.w * (it.h || 1.35)), 0);
+
+      return { rooms, totalArea, totalWaste, wallRows, totalWallGross, totalWallNet, totalPerim, totalLinearNet, muretasArea };
+    }
+
+    function fitDrawingToCanvas() {
+      if (state.nodes.length === 0) {
+        zoomLevel = 1.0;
+        viewBox = { x: 0, y: 0, w: VB_BASE_W, h: VB_BASE_H };
+        updateSvgViewBox();
+        return;
+      }
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      state.nodes.forEach(n => {
+        if (n.x < minX) minX = n.x;
+        if (n.x > maxX) maxX = n.x;
+        if (n.y < minY) minY = n.y;
+        if (n.y > maxY) maxY = n.y;
+      });
+      const cx = (minX + maxX) / 2;
+      const cy = (minY + maxY) / 2;
+      const targetCx = (VB_BASE_W / PX_PER_M) / 2;
+      const targetCy = ((VB_BASE_H - 40) / PX_PER_M) / 2;
+      const dx = targetCx - cx;
+      const dy = targetCy - cy;
+      state.nodes.forEach(n => {
+        n.x = Number((n.x + dx).toFixed(3));
+        n.y = Number((n.y + dy).toFixed(3));
+      });
+      (state.items || []).forEach(it => {
+        it.x = Number((it.x + dx).toFixed(3));
+        it.y = Number((it.y + dy).toFixed(3));
+      });
+      zoomLevel = 1.0;
+      viewBox = { x: 0, y: 0, w: VB_BASE_W, h: VB_BASE_H };
+      updateSvgViewBox();
+      updateAll(false);
+    }
+
+    function renderSvg(m) {
+      const svg = document.getElementById('floorplanSvg');
+
+      let gridLines = '';
+      for (let x = -544; x <= 1600; x += PX_PER_M / 2) {
+        const major = Math.round(x / (PX_PER_M / 2)) % 2 === 0;
+        gridLines += `<line x1="${x}" y1="-544" x2="${x}" y2="1088" stroke="${major ? '#d7e1ee' : '#edf1f7'}" stroke-width="${major ? 0.9 : 0.55}" />`;
+      }
+      for (let y = -544; y <= 1088; y += PX_PER_M / 2) {
+        const major = Math.round(y / (PX_PER_M / 2)) % 2 === 0;
+        gridLines += `<line x1="-544" y1="${y}" x2="1600" y2="${y}" stroke="${major ? '#d7e1ee' : '#edf1f7'}" stroke-width="${major ? 0.9 : 0.55}" />`;
+      }
+
+      const roomsSvg = m.rooms.map((r, i) => {
+        const polyPts = r.pts.map(p => `${p.x * PX_PER_M},${p.y * PX_PER_M}`).join(' ');
+        const fill = i % 2 === 1 ? 'url(#tileGridSvg)' : '#ffffff';
+        const sx = r.cx * PX_PER_M;
+        const sy = r.cy * PX_PER_M;
+
+        const anglesSvg = showAngles ? r.cornerAngles.map(ca => {
+          const ax = (ca.x * 0.80 + r.cx * 0.20) * PX_PER_M;
+          const ay = (ca.y * 0.80 + r.cy * 0.20) * PX_PER_M;
+          const is90 = Math.abs(ca.deg - 90) <= 1;
+          return `
+            <text x="${ax}" y="${ay + 3.5}" font-size="10.5" font-weight="800" fill="${is90 ? '#059669' : '#d97706'}" text-anchor="middle" pointer-events="none">${ca.deg}°</text>
+          `;
+        }).join('') : '';
+
+        return `
+          <polygon points="${polyPts}" fill="${fill}" opacity="0.95" />
+          ${anglesSvg}
+          <g pointer-events="none">
+            <rect x="${sx - 58}" y="${sy - 24}" width="116" height="48" rx="6" fill="#ffffff" fill-opacity="0.94" stroke="#1b365d" stroke-width="1.3"/>
+            <text x="${sx}" y="${sy - 6}" font-size="11" font-weight="800" fill="#1b365d" text-anchor="middle">${escapeHtml(r.name.toUpperCase())}</text>
+            <text x="${sx}" y="${sy + 11}" font-size="13" font-weight="800" fill="#b45309" text-anchor="middle">${fmt(r.area)} m²</text>
+            <text x="${sx}" y="${sy + 21}" font-size="9" font-weight="600" fill="#64748b" text-anchor="middle">Perím: ${fmt(r.perim)} m</text>
+          </g>
+        `;
+      }).join('');
+
+      const itemsSvg = (state.items || []).map(it => {
+        const ix = it.x * PX_PER_M;
+        const iy = it.y * PX_PER_M;
+        const iw = (it.w || 0.9) * PX_PER_M;
+        const id = (it.d || 0.2) * PX_PER_M;
+        return `
+          <g class="item-handle" data-item-id="${it.id}" style="cursor:move;">
+            <rect x="${ix - iw / 2 - 12}" y="${iy - id / 2 - 12}" width="${iw + 24}" height="${id + 24}" fill="transparent" />
+            <rect x="${ix - iw / 2}" y="${iy - id / 2}" width="${iw}" height="${id}" rx="2.5" fill="${escapeHtml(it.color || '#cbd5e1')}" stroke="#1b365d" stroke-width="1.5"/>
+            <text x="${ix}" y="${iy - id / 2 - 5}" font-size="10" font-weight="700" fill="#1b365d" text-anchor="middle" pointer-events="none">${escapeHtml(it.label)} (${fmt(it.w)}m)</text>
+          </g>
+        `;
+      }).join('');
+
+      const wallsSvg = state.walls.map((w) => {
+        const a = getNode(w.n1);
+        const b = getNode(w.n2);
+        if (!a || !b) return '';
+        const x1 = a.x * PX_PER_M;
+        const y1 = a.y * PX_PER_M;
+        const x2 = b.x * PX_PER_M;
+        const y2 = b.y * PX_PER_M;
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        const isSel = w.id === selectedWallId;
+        const strokeCol = isSel ? '#d97706' : '#1b365d';
+
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2;
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const segLen = Math.hypot(dx, dy) || 1;
+        const nx = -dy / segLen;
+        const ny = dx / segLen;
+        const lx = mx + nx * 18;
+        const ly = my + ny * 18;
+
+        return `
+          <g class="wall-group" data-wall-id="${w.id}" style="cursor:pointer;">
+            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="32" />
+            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${strokeCol}" stroke-width="${isSel ? 9 : 6.5}" stroke-linecap="round" />
+            <rect x="${lx - 27}" y="${ly - 10}" width="54" height="19" rx="4" fill="${isSel ? '#fef3c7' : '#ffffff'}" stroke="${isSel ? '#d97706' : '#94a3b8'}" stroke-width="1.2"/>
+            <text x="${lx}" y="${ly + 3.5}" font-size="10.5" font-weight="800" fill="${isSel ? '#b45309' : '#1b365d'}" text-anchor="middle">${fmt(len)} m</text>
+          </g>
+        `;
+      }).join('');
+
+      const opsSvg = state.openings.map((op) => {
+        const w = state.walls.find(wall => wall.id === op.wallId);
+        if (!w) return '';
+        const a = getNode(w.n1);
+        const b = getNode(w.n2);
+        if (!a || !b) return '';
+        const wallLenM = Math.hypot(b.x - a.x, b.y - a.y);
+        if (wallLenM <= 0.1) return '';
+
+        const x1 = a.x * PX_PER_M;
+        const y1 = a.y * PX_PER_M;
+        const x2 = b.x * PX_PER_M;
+        const y2 = b.y * PX_PER_M;
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const segLen = Math.hypot(dx, dy);
+        const ux = dx / segLen;
+        const uy = dy / segLen;
+        const dirSign = op.flip ? -1 : 1;
+        const nx = (-uy) * dirSign;
+        const ny = ux * dirSign;
+
+        const wPx = Math.min(segLen * 0.85, (op.w / wallLenM) * segLen);
+        const off = Math.min(0.85, Math.max(0.05, op.offset ?? 0.35));
+        const sx = x1 + dx * off;
+        const sy = y1 + dy * off;
+        const ex = sx + ux * wPx;
+        const ey = sy + uy * wPx;
+
+        if (op.type === 'Janela') {
+          const lx = (sx + ex) / 2 - nx * 14;
+          const ly = (sy + ey) / 2 - ny * 14;
+          return `
+            <g pointer-events="none">
+              <line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#e0f2fe" stroke-width="7.5" />
+              <line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#0284c7" stroke-width="2.5" />
+              <rect x="${lx - 22}" y="${ly - 8}" width="44" height="14" rx="3" fill="#e0f2fe" stroke="#0284c7" stroke-width="0.9"/>
+              <text x="${lx}" y="${ly + 2.5}" font-size="9.5" font-weight="800" fill="#0369a1" text-anchor="middle">${escapeHtml(op.code)}</text>
+            </g>
+          `;
+        } else {
+          const leafX = sx + nx * wPx;
+          const leafY = sy + ny * wPx;
+          const sweepFlag = op.flip ? 1 : 0;
+          const lx = (sx + leafX) / 2 + ux * 10;
+          const ly = (sy + leafY) / 2 + uy * 10;
+          return `
+            <g pointer-events="none">
+              <line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#ffffff" stroke-width="8.5" />
+              <line x1="${sx}" y1="${sy}" x2="${leafX}" y2="${leafY}" stroke="#b45309" stroke-width="2.6" />
+              <path d="M ${leafX},${leafY} A ${wPx},${wPx} 0 0,${sweepFlag} ${ex},${ey}" fill="none" stroke="#b45309" stroke-width="1.3" stroke-dasharray="3,2"/>
+              <text x="${lx}" y="${ly}" font-size="10.5" font-weight="800" fill="#b45309" text-anchor="middle">${escapeHtml(op.code)}</text>
+            </g>
+          `;
+        }
+      }).join('');
+
+      const lastNode = state.nodes[state.nodes.length - 1];
+      const nodesSvg = state.nodes.map((n) => {
+        const cx = n.x * PX_PER_M;
+        const cy = n.y * PX_PER_M;
+        const isSnap = hoverPt && hoverPt.snapNodeId === n.id;
+        const isLast = lastNode && lastNode.id === n.id;
+        return `
+          <g class="node-handle" data-node-id="${n.id}" style="cursor:grab;">
+            <circle cx="${cx}" cy="${cy}" r="20" fill="transparent" />
+            <circle cx="${cx}" cy="${cy}" r="${isSnap ? 9.5 : (isLast ? 8 : 7)}" fill="${isSnap ? '#f59e0b' : (isLast ? '#10b981' : '#3b82f6')}" stroke="#ffffff" stroke-width="2.4" />
+          </g>
+        `;
+      }).join('');
+
+      let previewSvg = '';
+      if (activeTool === 'wall' && drawStart && hoverPt) {
+        const x1 = drawStart.x * PX_PER_M;
+        const y1 = drawStart.y * PX_PER_M;
+        const x2 = hoverPt.x * PX_PER_M;
+        const y2 = hoverPt.y * PX_PER_M;
+        const dist = Math.hypot(hoverPt.x - drawStart.x, hoverPt.y - drawStart.y);
+        const angDeg = Math.round(Math.abs(Math.atan2(hoverPt.y - drawStart.y, hoverPt.x - drawStart.x) * 180 / Math.PI));
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2 - 24;
+        previewSvg = `
+          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#d97706" stroke-width="4" stroke-dasharray="6,4" pointer-events="none"/>
+          <circle cx="${x1}" cy="${y1}" r="7.5" fill="#d97706" pointer-events="none"/>
+          <rect x="${mx - 52}" y="${my - 13}" width="104" height="25" rx="6" fill="#0f172a" pointer-events="none"/>
+          <text x="${mx}" y="${my + 4}" font-size="13" font-weight="800" fill="#ffffff" text-anchor="middle" pointer-events="none">${fmt(dist)} m · ${angDeg}°</text>
+        `;
+      }
+
+      svg.innerHTML = `
+        <defs>
+          <pattern id="tileGridSvg" width="18" height="18" patternUnits="userSpaceOnUse">
+            <rect width="18" height="18" fill="#ffffff"/>
+            <path d="M 18 0 L 0 0 0 18" fill="none" stroke="#cbd5e1" stroke-width="0.7"/>
+          </pattern>
+        </defs>
+        ${gridLines}
+        ${roomsSvg}
+        ${itemsSvg}
+        ${wallsSvg}
+        ${opsSvg}
+        ${previewSvg}
+        ${nodesSvg}
+      `;
+
+      svg.querySelectorAll('.node-handle').forEach((el) => {
+        el.addEventListener('pointerdown', (e) => {
+          if (panMode || activeTool !== 'select') return;
+          e.stopPropagation();
+          pushHistory();
+          draggingNodeId = el.getAttribute('data-node-id');
+          svg.setPointerCapture(e.pointerId);
+        });
+      });
+
+      svg.querySelectorAll('.item-handle').forEach((el) => {
+        el.addEventListener('pointerdown', (e) => {
+          if (panMode || activeTool !== 'select') return;
+          e.stopPropagation();
+          pushHistory();
+          draggingItemId = el.getAttribute('data-item-id');
+          svg.setPointerCapture(e.pointerId);
+        });
+      });
+
+      svg.querySelectorAll('.wall-group').forEach((el) => {
+        el.addEventListener('click', (e) => {
+          if (panMode) return;
+          const wallId = el.getAttribute('data-wall-id');
+          if (activeTool === 'select') {
+            e.stopPropagation();
+            selectedWallId = wallId;
+            renderWallEditor();
+            renderSvg(computeMetrics());
+          } else if (activeTool === 'door' || activeTool === 'window') {
+            e.stopPropagation();
+            pushHistory();
+            const isDoor = activeTool === 'door';
+            const prefix = isDoor ? 'P' : 'J';
+            const count = state.openings.filter(o => o.type === (isDoor ? 'Porta' : 'Janela')).length + 1;
+            state.openings.push({
+              id: 'op_' + Date.now(),
+              code: `${prefix}${count}`,
+              type: isDoor ? 'Porta' : 'Janela',
+              wallId,
+              w: isDoor ? 0.80 : 1.20,
+              h: isDoor ? 2.10 : 1.20,
+              offset: 0.38,
+              flip: false
+            });
+            updateAll(true);
+            showToast(`${isDoor ? 'Porta' : 'Janela'} ${prefix}${count} inserida na parede!`);
+          }
+        });
+      });
+    }
+
+    function getSvgPointMeters(clientX, clientY) {
+      const svg = document.getElementById('floorplanSvg');
+      const rect = svg.getBoundingClientRect();
+      const px = viewBox.x + ((clientX - rect.left) / rect.width) * viewBox.w;
+      const py = viewBox.y + ((clientY - rect.top) / rect.height) * viewBox.h;
+      let mx = px / PX_PER_M;
+      let my = py / PX_PER_M;
+
+      let snapNodeId = null;
+      let bestDist = SNAP_NODE_M;
+      for (const n of state.nodes) {
+        if (n.id === draggingNodeId) continue;
+        const d = Math.hypot(n.x - mx, n.y - my);
+        if (d < bestDist) {
+          bestDist = d;
+          mx = n.x;
+          my = n.y;
+          snapNodeId = n.id;
+        }
+      }
+
+      if (activeTool === 'wall' && drawStart && !snapNodeId && orthoEnabled) {
+        const dx = Math.abs(mx - drawStart.x);
+        const dy = Math.abs(my - drawStart.y);
+        if (dx > dy) my = drawStart.y;
+        else mx = drawStart.x;
+      }
+
+      return { x: Number(mx.toFixed(3)), y: Number(my.toFixed(3)), snapNodeId };
+    }
+
+    const svgEl = document.getElementById('floorplanSvg');
+
+    svgEl.addEventListener('pointerdown', (e) => {
+      if (panMode) {
+        isPanning = true;
+        panStartClient = { x: e.clientX, y: e.clientY };
+        panStartVb = { x: viewBox.x, y: viewBox.y };
+        svgEl.setPointerCapture(e.pointerId);
+      }
+    });
+
+    svgEl.addEventListener('pointermove', (e) => {
+      if (isPanning && panMode) {
+        const rect = svgEl.getBoundingClientRect();
+        const dx = ((e.clientX - panStartClient.x) / rect.width) * viewBox.w;
+        const dy = ((e.clientY - panStartClient.y) / rect.height) * viewBox.h;
+        viewBox.x = panStartVb.x - dx;
+        viewBox.y = panStartVb.y - dy;
+        updateSvgViewBox();
+        return;
+      }
+
+      const pt = getSvgPointMeters(e.clientX, e.clientY);
+      hoverPt = pt;
+
+      if (draggingNodeId && activeTool === 'select') {
+        const node = getNode(draggingNodeId);
+        if (node) {
+          node.x = pt.x;
+          node.y = pt.y;
+          updateAll(false);
+        }
+      } else if (draggingItemId && activeTool === 'select') {
+        const item = (state.items || []).find(i => i.id === draggingItemId);
+        if (item) {
+          item.x = pt.x;
+          item.y = pt.y;
+          updateAll(false);
+        }
+      } else if (activeTool === 'wall' && drawStart) {
+        renderSvg(computeMetrics());
+      }
+    });
+
+    svgEl.addEventListener('pointerup', () => {
+      if (isPanning) {
+        isPanning = false;
+        return;
+      }
+      if (draggingNodeId || draggingItemId) {
+        draggingNodeId = null;
+        draggingItemId = null;
+        updateAll(true);
+      }
+    });
+
+    svgEl.addEventListener('click', (e) => {
+      if (panMode) return;
+      if (activeTool === 'select') {
+        if (selectedWallId) {
+          selectedWallId = null;
+          renderWallEditor();
+          renderSvg(computeMetrics());
+        }
+        return;
+      }
+      if (activeTool !== 'wall') return;
+      const pt = getSvgPointMeters(e.clientX, e.clientY);
+
+      if (!drawStart) {
+        drawStart = { x: pt.x, y: pt.y, nodeId: pt.snapNodeId };
+        document.getElementById('drawStatusText').textContent = 'Toque no ponto final — ou digite a medida (m):';
+        document.getElementById('drawExactBox').classList.remove('hidden');
+        document.getElementById('drawExactLen').value = '';
+        renderSvg(computeMetrics());
+      } else {
+        const dist = Math.hypot(pt.x - drawStart.x, pt.y - drawStart.y);
+        if (dist < 0.15) return;
+        commitDrawnWall(pt.x, pt.y, pt.snapNodeId);
+      }
+    });
+
+    function commitDrawnWall(endX, endY, endSnapId) {
+      pushHistory();
+      let startId = drawStart.nodeId;
+      if (!startId) {
+        startId = 'n_' + Date.now() + '_a';
+        state.nodes.push({ id: startId, x: Number(drawStart.x.toFixed(3)), y: Number(drawStart.y.toFixed(3)) });
+      }
+      let endId = endSnapId;
+      if (!endId) {
+        endId = 'n_' + Date.now() + '_b';
+        state.nodes.push({ id: endId, x: Number(endX.toFixed(3)), y: Number(endY.toFixed(3)) });
+      }
+
+      if (startId !== endId) {
+        const newWallId = 'w_' + Date.now();
+        state.walls.push({ id: newWallId, n1: startId, n2: endId, label: `Parede ${state.walls.length + 1}` });
+        selectedWallId = newWallId;
+      }
+
+      if (endSnapId) {
+        drawStart = null;
+        document.getElementById('drawStatusText').textContent = 'Ambiente fechado! Toque em qualquer ponto para nova parede.';
+        document.getElementById('drawExactBox').classList.add('hidden');
+      } else {
+        drawStart = { x: endX, y: endY, nodeId: endId };
+        document.getElementById('drawExactLen').value = '';
+      }
+      updateAll(true);
+    }
+
+    document.getElementById('btnDismissHint').addEventListener('click', () => {
+      document.getElementById('portraitHint').classList.add('hidden');
+    });
+
+    document.getElementById('btnZoomIn').addEventListener('click', () => applyZoom(1.25));
+    document.getElementById('btnZoomOut').addEventListener('click', () => applyZoom(0.8));
+    document.getElementById('btnZoomReset').addEventListener('click', fitDrawingToCanvas);
+    document.getElementById('btnPanMode').addEventListener('click', (e) => {
+      panMode = !panMode;
+      e.target.className = panMode
+        ? 'px-2.5 py-1.5 text-xs font-extrabold rounded-lg bg-amber-500 text-white shadow'
+        : 'px-2.5 py-1.5 text-xs font-extrabold rounded-lg bg-slate-100 text-slate-700 active:bg-slate-200';
+      showToast(panMode ? 'Modo Mover Tela ativo: arraste a folha com 1 dedo.' : 'Modo edição de planta ativo.');
+    });
+
+    document.querySelectorAll('.dir-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const len = parseNum(document.getElementById('quickStepLen').value);
+        if (!Number.isFinite(len) || len < 0.2) {
+          showToast('Informe uma medida válida em metros (ex: 3.15).');
+          return;
+        }
+        pushHistory();
+        let startNode = state.nodes[state.nodes.length - 1];
+        if (!startNode) {
+          startNode = { id: 'n_' + Date.now() + '_0', x: 9.5, y: 4.0 };
+          state.nodes.push(startNode);
+        }
+        const dir = btn.getAttribute('data-dir');
+        const dx = dir === 'right' ? len : (dir === 'left' ? -len : 0);
+        const dy = dir === 'down' ? len : (dir === 'up' ? -len : 0);
+        const nx = Number((startNode.x + dx).toFixed(3));
+        const ny = Number((startNode.y + dy).toFixed(3));
+
+        let targetNode = state.nodes.find(n => n.id !== startNode.id && Math.hypot(n.x - nx, n.y - ny) < 0.28);
+        if (!targetNode) {
+          targetNode = { id: 'n_' + Date.now() + '_1', x: nx, y: ny };
+          state.nodes.push(targetNode);
+        }
+        const newWallId = 'w_' + Date.now();
+        state.walls.push({ id: newWallId, n1: startNode.id, n2: targetNode.id, label: `Parede ${state.walls.length + 1}` });
+        selectedWallId = newWallId;
+        updateAll(true);
+        showToast(`Parede de ${fmt(len)} m adicionada!`);
+      });
+    });
+
+    document.getElementById('btnCloseLoop').addEventListener('click', () => {
+      if (state.nodes.length < 3) {
+        showToast('Traçe pelo menos 3 cantos antes de fechar.');
+        return;
+      }
+      const firstNode = state.nodes[0];
+      const lastNode = state.nodes[state.nodes.length - 1];
+      if (firstNode.id === lastNode.id) return;
+      const exists = state.walls.some(w =>
+        (w.n1 === firstNode.id && w.n2 === lastNode.id) ||
+        (w.n1 === lastNode.id && w.n2 === firstNode.id)
+      );
+      if (exists) {
+        showToast('O ponto inicial já está conectado.');
+        return;
+      }
+      pushHistory();
+      const newWallId = 'w_' + Date.now();
+      state.walls.push({ id: newWallId, n1: lastNode.id, n2: firstNode.id, label: `Parede Fechamento` });
+      selectedWallId = newWallId;
+      drawStart = null;
+      updateAll(true);
+      showToast('Ambiente fechado e área em m² calculada!');
+    });
+
+    function applyExactDrawnLength() {
+      if (!drawStart) return;
+      const val = parseNum(document.getElementById('drawExactLen').value);
+      if (!Number.isFinite(val) || val < 0.2) {
+        showToast('Digite um comprimento válido em metros (ex: 3.65).');
+        return;
+      }
+      const targetX = hoverPt ? hoverPt.x : drawStart.x + val;
+      const targetY = hoverPt ? hoverPt.y : drawStart.y;
+      let dx = targetX - drawStart.x;
+      let dy = targetY - drawStart.y;
+      let d = Math.hypot(dx, dy);
+      if (d < 0.05) { dx = 1; dy = 0; d = 1; }
+      const endX = drawStart.x + (dx / d) * val;
+      const endY = drawStart.y + (dy / d) * val;
+      commitDrawnWall(endX, endY, null);
+    }
+
+    document.getElementById('btnConfirmDrawLen').addEventListener('click', applyExactDrawnLength);
+    document.getElementById('drawExactLen').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') applyExactDrawnLength();
+    });
+    document.getElementById('btnCancelDraw').addEventListener('click', () => {
+      drawStart = null;
+      document.getElementById('drawStatusText').textContent = 'Toque na grade para marcar o início da parede.';
+      document.getElementById('drawExactBox').classList.add('hidden');
+      renderSvg(computeMetrics());
+    });
+
+    function renderWallEditor() {
+      const w = state.walls.find(wall => wall.id === selectedWallId);
+      const popup = document.getElementById('floatingWallPopup');
+      const badge = document.getElementById('selectedWallBadge');
+
+      if (!w) {
+        badge.textContent = 'Nenhuma';
+        popup.classList.add('hidden');
+        return;
+      }
+      const a = getNode(w.n1);
+      const b = getNode(w.n2);
+      const len = wallLength(w);
+      const angDeg = a && b ? Math.round((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI) : 0;
+
+      badge.textContent = w.label || 'Parede';
+      popup.classList.remove('hidden');
+      const labelInput = document.getElementById('selWallLabel');
+      if (document.activeElement !== labelInput) labelInput.value = w.label || '';
+      const lenInput = document.getElementById('selWallLength');
+      if (document.activeElement !== lenInput) lenInput.value = len.toFixed(2);
+      document.getElementById('selWallAngle').textContent = `${angDeg}°`;
+    }
+
+    document.getElementById('btnCloseWallPopup').addEventListener('click', () => {
+      selectedWallId = null;
+      renderWallEditor();
+      renderSvg(computeMetrics());
+    });
+
+    document.getElementById('selWallLabel').addEventListener('input', (e) => {
+      const w = state.walls.find(wall => wall.id === selectedWallId);
+      if (!w) return;
+      w.label = e.target.value;
+      updateAll(false);
+    });
+
+    function applySelectedWallLength() {
+      const w = state.walls.find(wall => wall.id === selectedWallId);
+      if (!w) return;
+      const newLen = parseNum(document.getElementById('selWallLength').value);
+      if (!Number.isFinite(newLen) || newLen < 0.2) return;
+      const a = getNode(w.n1);
+      const b = getNode(w.n2);
+      if (!a || !b) return;
+      pushHistory();
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const cur = Math.hypot(dx, dy) || 1;
+      b.x = Number((a.x + (dx / cur) * newLen).toFixed(3));
+      b.y = Number((a.y + (dy / cur) * newLen).toFixed(3));
+      updateAll(false);
+      showToast(`Parede ajustada para ${fmt(newLen)} m!`);
+    }
+
+    document.getElementById('btnApplyWallLen').addEventListener('click', applySelectedWallLength);
+    document.getElementById('selWallLength').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') applySelectedWallLength();
+    });
+
+    document.getElementById('btnSplitWall').addEventListener('click', () => {
+      const w = state.walls.find(wall => wall.id === selectedWallId);
+      if (!w) return;
+      const a = getNode(w.n1);
+      const b = getNode(w.n2);
+      if (!a || !b) return;
+      pushHistory();
+      const midNodeId = 'n_' + Date.now();
+      state.nodes.push({
+        id: midNodeId,
+        x: Number(((a.x + b.x) / 2).toFixed(3)),
+        y: Number(((a.y + b.y) / 2).toFixed(3))
+      });
+      const secondWallId = 'w_' + Date.now() + '_b';
+      const oldEndId = w.n2;
+      // Aberturas acompanham a metade onde estavam (offset é fração da parede).
+      state.openings.forEach((op) => {
+        if (op.wallId !== w.id) return;
+        if ((op.offset ?? 0.35) >= 0.5) {
+          op.wallId = secondWallId;
+          op.offset = Number((((op.offset ?? 0.35) - 0.5) * 2).toFixed(3));
+        } else {
+          op.offset = Number(((op.offset ?? 0.35) * 2).toFixed(3));
+        }
+      });
+      w.n2 = midNodeId;
+      state.walls.push({ id: secondWallId, n1: midNodeId, n2: oldEndId, label: (w.label || 'Parede') + ' (2)' });
+      updateAll(true);
+      showToast('Parede dividida ao meio!');
+    });
+
+    document.getElementById('btnDeleteWall').addEventListener('click', () => {
+      const w = state.walls.find(wall => wall.id === selectedWallId);
+      if (!w) return;
+      pushHistory();
+      const removedOps = state.openings.filter(o => o.wallId === w.id).length;
+      state.walls = state.walls.filter(wall => wall.id !== w.id);
+      state.openings = state.openings.filter(o => o.wallId !== w.id);
+      selectedWallId = null;
+      updateAll(true);
+      showToast(removedOps
+        ? `Parede apagada (e ${removedOps} abertura(s) dela).`
+        : 'Parede apagada.');
+    });
+
+    // =========================================================================
+    // COMPLEMENTO: updateAll, listas, tabelas, materiais e ligações da UI
+    // =========================================================================
+    const $id = (id) => document.getElementById(id);
+    const deepCopy = (obj) => JSON.parse(JSON.stringify(obj));
+
+    function setInputValue(id, value, force) {
+      const el = $id(id);
+      if (!el) return;
+      if (force || document.activeElement !== el) el.value = value;
+    }
+
+    function syncProjectInputs(force) {
+      setInputValue('roomName', state.roomName || '', force);
+      setInputValue('ceilingHeight', fmt(state.ceilingHeight), force);
+      setInputValue('wastePct', fmt(state.wastePct, 0), force);
+    }
+
+    function renderHeaderAndKpis(m) {
+      $id('headerLiveArea').textContent = `${fmt(m.totalArea)} m²`;
+      const badge = $id('esquadroBadge');
+      if (!m.rooms.length) {
+        badge.textContent = 'Sem ambiente fechado';
+      } else {
+        const fora = m.rooms.reduce((acc, r) =>
+          acc + r.cornerAngles.filter(ca => Math.abs(ca.deg - 90) > 1).length, 0);
+        badge.textContent = fora
+          ? `Fora de esquadro: ${fora} canto(s)`
+          : 'Esquadro 90° OK ✓';
+      }
+      $id('kpiTotalArea').textContent = `${fmt(m.totalArea)} m²`;
+      $id('kpiRoom1Label').textContent = m.rooms[0] ? m.rooms[0].name : 'Ambiente 1';
+      $id('kpiQuartoArea').textContent = `${fmt(m.rooms[0] ? m.rooms[0].area : 0)} m²`;
+      $id('kpiRoom2Label').textContent = m.rooms[1] ? m.rooms[1].name : 'Ambiente 2';
+      $id('kpiBanheiroArea').textContent = `${fmt(m.rooms[1] ? m.rooms[1].area : 0)} m²`;
+      $id('kpiWasteLabel').textContent = `Piso +${fmt(state.wastePct || 0, 0)}%`;
+      $id('kpiTotalWaste').textContent = `${fmt(m.totalWaste)} m²`;
+      $id('kpiNetWall').textContent = `${fmt(m.totalWallNet)} m²`;
+      $id('printTitle').textContent =
+        `PLANTA BAIXA TÉCNICA — ${(state.roomName || 'Ambiente').toUpperCase()}`;
+      $id('printSubtitle').textContent =
+        `Área total: ${fmt(m.totalArea)} m² · Pé-direito: ${fmt(state.ceilingHeight)} m · ` +
+        m.rooms.map(r => `${r.name}: ${fmt(r.area)} m²`).join(' · ') +
+        ` · Atualizado em ${new Date().toLocaleDateString('pt-BR')}`;
+    }
+
+    function renderTables(m) {
+      const h = state.ceilingHeight || 0;
+      $id('tableM2Body').innerHTML = m.wallRows.map(r => `
+        <tr>
+          <td class="p-2.5 font-semibold">${escapeHtml(r.name)}${r.opTags ? ` <span class="text-amber-700 font-bold">(${escapeHtml(r.opTags)})</span>` : ''}</td>
+          <td class="p-2.5 text-right">${fmt(r.len)} × ${fmt(h)} m</td>
+          <td class="p-2.5 text-right">${fmt(r.grossArea)} m²</td>
+          <td class="p-2.5 text-right">${r.opArea ? '-' + fmt(r.opArea) + ' m²' : '—'}</td>
+          <td class="p-2.5 text-right font-extrabold text-[#1b365d]">${fmt(r.netArea)} m²</td>
+        </tr>`).join('') + `
+        <tr class="bg-slate-100 font-extrabold">
+          <td class="p-2.5">TOTAL PAREDES</td>
+          <td class="p-2.5 text-right">${fmt(m.totalPerim)} m</td>
+          <td class="p-2.5 text-right">${fmt(m.totalWallGross)} m²</td>
+          <td class="p-2.5 text-right">-${fmt(m.totalWallGross - m.totalWallNet)} m²</td>
+          <td class="p-2.5 text-right text-[#1b365d]">${fmt(m.totalWallNet)} m²</td>
+        </tr>`;
+
+      $id('tableLinearBody').innerHTML = m.wallRows.map(r => `
+        <tr>
+          <td class="p-2.5 font-semibold">${escapeHtml(r.name)}${r.opTags ? ` <span class="text-amber-700 font-bold">(${escapeHtml(r.opTags)})</span>` : ''}</td>
+          <td class="p-2.5 text-right">${fmt(r.len)} m</td>
+          <td class="p-2.5 text-right">${r.opLinear ? '-' + fmt(r.opLinear) + ' m' : '—'}</td>
+          <td class="p-2.5 text-right font-extrabold text-[#1b365d]">${fmt(r.netLinear)} m</td>
+        </tr>`).join('') + `
+        <tr class="bg-slate-100 font-extrabold">
+          <td class="p-2.5">TOTAL LINEAR</td>
+          <td class="p-2.5 text-right">${fmt(m.totalPerim)} m</td>
+          <td class="p-2.5 text-right">-${fmt(m.totalPerim - m.totalLinearNet)} m</td>
+          <td class="p-2.5 text-right text-[#1b365d]">${fmt(m.totalLinearNet)} m</td>
+        </tr>`;
+    }
+
+    function materialInputs() {
+      const pos = (id, fallback) => {
+        const v = parseNum($id(id).value);
+        return Number.isFinite(v) && v > 0 ? v : fallback;
+      };
+      return {
+        boxCoverage: pos('boxCoverage', 2.0),
+        tilePriceM2: Math.max(0, parseNum($id('tilePriceM2').value) || 0),
+        paintYield: pos('paintYield', 10.0),
+        paintCoats: Math.max(1, Math.round(pos('paintCoats', 2)))
+      };
+    }
+
+    function computeMaterials(m) {
+      const inp = materialInputs();
+      const boxes = m.totalWaste > 0 ? Math.ceil(m.totalWaste / inp.boxCoverage) : 0;
+      const tileCost = m.totalWaste * inp.tilePriceM2;
+      const paintArea = m.totalWallNet + 2 * m.muretasArea;
+      const paintLiters = paintArea > 0 ? (paintArea * inp.paintCoats) / inp.paintYield : 0;
+      const paintCans = paintLiters > 0 ? Math.ceil(paintLiters / 3.6) : 0;
+      const mortarKg = m.totalWaste * 5;
+      const mortarBags = mortarKg > 0 ? Math.ceil(mortarKg / 20) : 0;
+      const doorWidths = state.openings
+        .filter(o => o.type === 'Porta')
+        .reduce((acc, o) => acc + (o.w || 0), 0);
+      const roomsPerim = m.rooms.reduce((acc, r) => acc + r.perim, 0);
+      const skirting = Math.max(0, (roomsPerim || m.totalLinearNet) - doorWidths);
+      return { ...inp, boxes, tileCost, paintArea, paintLiters, paintCans, mortarKg, mortarBags, skirting };
+    }
+
+    function renderMaterials(m) {
+      const mat = computeMaterials(m);
+      const money = (v) => 'R$ ' + fmt(v);
+      const card = (title, big, sub) => `
+        <div class="bg-slate-50 rounded-xl border border-slate-200 p-3">
+          <div class="text-[11px] font-bold text-slate-500 uppercase">${title}</div>
+          <div class="text-lg font-extrabold text-[#1b365d] tabular-nums">${big}</div>
+          <div class="text-[11px] text-slate-500">${sub}</div>
+        </div>`;
+      $id('materialsGrid').innerHTML =
+        card('Piso (com perda)', `${fmt(m.totalWaste)} m²`,
+          `${mat.boxes} caixa(s) de ${fmt(mat.boxCoverage, 1)} m²`) +
+        card('Custo do piso', money(mat.tileCost),
+          `${fmt(m.totalWaste)} m² × ${money(mat.tilePriceM2)}/m²`) +
+        card('Argamassa do piso', `${mat.mortarBags} saco(s) 20 kg`,
+          `≈ ${fmt(mat.mortarKg, 0)} kg (5 kg/m²)`) +
+        card('Tinta paredes', `${fmt(mat.paintLiters, 1)} L`,
+          `${mat.paintCans} lata(s) de 3,6 L · ${fmt(mat.paintArea)} m² × ${mat.paintCoats} demão(s)`) +
+        card('Rodapé', `${fmt(mat.skirting)} m`,
+          'Perímetro dos ambientes menos portas') +
+        card('Área de parede líq.', `${fmt(m.totalWallNet)} m²`,
+          `Bruta ${fmt(m.totalWallGross)} m² menos vãos`);
+    }
+
+    function renderOpeningsList() {
+      const box = $id('openingsList');
+      if (!state.openings.length) {
+        box.innerHTML = '<p class="text-xs text-slate-500">Nenhuma porta/janela. Toque em “+ Adicionar” ou use as ferramentas + Porta / + Janela na planta.</p>';
+        return;
+      }
+      const wallOptions = (selectedId) => state.walls.map((w, i) =>
+        `<option value="${escapeHtml(w.id)}" ${w.id === selectedId ? 'selected' : ''}>${escapeHtml(w.label || ('Parede ' + (i + 1)))}</option>`
+      ).join('');
+      box.innerHTML = state.openings.map(op => `
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2" data-op-card="${escapeHtml(op.id)}">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-extrabold text-[#1b365d]">${escapeHtml(op.code || op.type)}</span>
+            <button type="button" data-op-delete="${escapeHtml(op.id)}" class="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-red-50 text-red-700 active:bg-red-100">Apagar</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="text-[11px] font-bold text-slate-600">Tipo
+              <select data-op-field="type" data-op-id="${escapeHtml(op.id)}" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold bg-white">
+                <option value="Porta" ${op.type === 'Porta' ? 'selected' : ''}>Porta</option>
+                <option value="Janela" ${op.type === 'Janela' ? 'selected' : ''}>Janela</option>
+              </select>
+            </label>
+            <label class="text-[11px] font-bold text-slate-600">Parede
+              <select data-op-field="wallId" data-op-id="${escapeHtml(op.id)}" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold bg-white">${wallOptions(op.wallId)}</select>
+            </label>
+            <label class="text-[11px] font-bold text-slate-600">Largura (m)
+              <input type="text" inputmode="decimal" step="0.01" min="0.1" value="${fmt(op.w)}" data-op-field="w" data-op-id="${escapeHtml(op.id)}" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold tabular-nums bg-white" />
+            </label>
+            <label class="text-[11px] font-bold text-slate-600">Altura (m)
+              <input type="text" inputmode="decimal" step="0.01" min="0.1" value="${fmt(op.h)}" data-op-field="h" data-op-id="${escapeHtml(op.id)}" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold tabular-nums bg-white" />
+            </label>
+            <label class="text-[11px] font-bold text-slate-600">Posição na parede (%)
+              <input type="text" inputmode="numeric" step="1" min="0" max="95" value="${Math.round((op.offset ?? 0.35) * 100)}" data-op-field="offsetPct" data-op-id="${escapeHtml(op.id)}" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold tabular-nums bg-white" />
+            </label>
+            <label class="text-[11px] font-bold text-slate-600 flex items-end gap-2 pb-1.5">
+              <input type="checkbox" data-op-field="flip" data-op-id="${escapeHtml(op.id)}" ${op.flip ? 'checked' : ''} class="w-4 h-4" />
+              Inverter abertura
+            </label>
+          </div>
+        </div>`).join('');
+    }
+
+    function renderRoomsList(m) {
+      const box = $id('roomsList');
+      if (!m.rooms.length) {
+        box.innerHTML = '<p class="text-xs text-slate-500">Nenhum ambiente fechado ainda. Feche o contorno das paredes para calcular a área.</p>';
+        return;
+      }
+      box.innerHTML = m.rooms.map(r => `
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-center gap-3">
+          <input type="text" value="${escapeHtml(r.name)}" data-room-idx="${r.idx}" aria-label="Nome do ambiente"
+            class="flex-1 min-w-0 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-extrabold text-[#1b365d] bg-white" />
+          <div class="text-right shrink-0">
+            <div class="text-sm font-extrabold text-amber-700 tabular-nums">${fmt(r.area)} m²</div>
+            <div class="text-[11px] text-slate-500 tabular-nums">Perím. ${fmt(r.perim)} m</div>
+          </div>
+        </div>`).join('');
+    }
+
+    function renderItemsList() {
+      const box = $id('itemsList');
+      if (!(state.items || []).length) {
+        box.innerHTML = '<p class="text-xs text-slate-500">Nenhum item no layout. Use os botões acima para inserir.</p>';
+        return;
+      }
+      box.innerHTML = state.items.map(it => `
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+          <div class="flex items-center gap-2">
+            <input type="text" value="${escapeHtml(it.label)}" data-item-field="label" data-item-id="${escapeHtml(it.id)}"
+              class="flex-1 min-w-0 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-extrabold text-[#1b365d] bg-white" />
+            <button type="button" data-item-delete="${escapeHtml(it.id)}" class="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-red-50 text-red-700 active:bg-red-100 shrink-0">Apagar</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="text-[11px] font-bold text-slate-600">Largura (m)
+              <input type="text" inputmode="decimal" step="0.01" min="0.05" value="${fmt(it.w)}" data-item-field="w" data-item-id="${escapeHtml(it.id)}" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold tabular-nums bg-white" />
+            </label>
+            <label class="text-[11px] font-bold text-slate-600">Profundidade (m)
+              <input type="text" inputmode="decimal" step="0.01" min="0.05" value="${fmt(it.d)}" data-item-field="d" data-item-id="${escapeHtml(it.id)}" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold tabular-nums bg-white" />
+            </label>
+          </div>
+        </div>`).join('');
+    }
+
+    function updateAll(save, opts) {
+      const options = opts || {};
+      const m = computeMetrics();
+      renderSvg(m);
+      renderHeaderAndKpis(m);
+      renderTables(m);
+      renderMaterials(m);
+      if (!options.skipLists) {
+        renderOpeningsList();
+        renderRoomsList(m);
+        renderItemsList();
+      }
+      syncProjectInputs(false);
+      renderWallEditor();
+      if (save) saveState();
+      return m;
+    }
+
+    // ---------- Ferramentas ----------
+    function setTool(tool) {
+      activeTool = tool;
+      document.querySelectorAll('.tool-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-tool') === tool;
+        btn.className = 'tool-btn w-full py-2.5 px-1.5 text-[11px] rounded-xl text-center leading-tight ' +
+          (active
+            ? 'font-extrabold bg-[#1b365d] text-white shadow-sm'
+            : 'font-bold bg-slate-100 text-slate-800 hover:bg-slate-200');
+      });
+      const bar = $id('drawMeasureBar');
+      if (tool === 'wall') {
+        bar.classList.remove('hidden');
+      } else {
+        bar.classList.add('hidden');
+        drawStart = null;
+        $id('drawExactBox').classList.add('hidden');
+        $id('drawStatusText').textContent = 'Toque na grade para marcar o início da parede.';
+      }
+      renderSvg(computeMetrics());
+    }
+    document.querySelectorAll('.tool-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setTool(btn.getAttribute('data-tool')));
+    });
+
+    $id('btnOrtho').addEventListener('click', (e) => {
+      orthoEnabled = !orthoEnabled;
+      e.target.textContent = `Esquadro 90°: ${orthoEnabled ? 'ON' : 'OFF'}`;
+      e.target.className = 'w-full py-2 px-1 text-[11px] font-extrabold rounded-xl border text-center leading-tight ' +
+        (orthoEnabled
+          ? 'bg-amber-100 text-amber-900 border-amber-300'
+          : 'bg-slate-100 text-slate-500 border-slate-300');
+      showToast(orthoEnabled ? 'Esquadro 90° ligado.' : 'Esquadro desligado: parede livre.');
+    });
+
+    $id('btnToggleAngles').addEventListener('click', (e) => {
+      showAngles = !showAngles;
+      e.target.className = 'w-full py-2 px-1 text-[11px] font-bold rounded-xl text-center leading-tight ' +
+        (showAngles ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
+      renderSvg(computeMetrics());
+    });
+
+    $id('btnUndo').addEventListener('click', () => {
+      const prev = historyStack.pop();
+      if (!prev) { showToast('Nada para desfazer.'); return; }
+      try { state = normalizeState(JSON.parse(prev)); } catch (e) { return; }
+      selectedWallId = null;
+      drawStart = null;
+      syncProjectInputs(true);
+      updateAll(true);
+      showToast('Desfeito.');
+    });
+
+    // ---------- Navegação principal ----------
+    const NAV_PANELS = {
+      canvas: 'viewCanvas', draw: 'mobPanelDraw', items: 'mobPanelItems', tables: 'mobPanelTables'
+    };
+    function setNav(view) {
+      Object.entries(NAV_PANELS).forEach(([key, panelId]) => {
+        const panel = $id(panelId);
+        const show = key === view;
+        panel.classList.toggle('hidden', !show);
+        if (panelId === 'viewCanvas') panel.classList.toggle('flex', show);
+      });
+      document.querySelectorAll('.mob-nav-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-mob-nav') === view;
+        btn.className = 'mob-nav-btn shrink-0 px-3 py-1.5 text-xs rounded-lg ' +
+          (active
+            ? 'font-extrabold bg-amber-600 text-white shadow-sm'
+            : 'font-bold bg-slate-800 text-slate-200 hover:bg-slate-700');
+      });
+      if (view === 'canvas') renderSvg(computeMetrics());
+    }
+    document.querySelectorAll('.mob-nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setNav(btn.getAttribute('data-mob-nav')));
+    });
+
+    // ---------- Ações globais ----------
+    $id('btnFitView').addEventListener('click', () => {
+      fitDrawingToCanvas();
+      saveState();
+    });
+
+    $id('btnNewRoom').addEventListener('click', () => {
+      if (!window.confirm('Zerar a planta atual e começar um ambiente novo?')) return;
+      pushHistory();
+      state = normalizeState({
+        roomName: 'Novo ambiente', ceilingHeight: 2.40, wastePct: 10,
+        roomNames: [], nodes: [], walls: [], openings: [], items: []
+      });
+      selectedWallId = null;
+      drawStart = null;
+      syncProjectInputs(true);
+      setNav('canvas');
+      setTool('wall');
+      updateAll(true);
+      showToast('Planta zerada. Toque na grade para desenhar a primeira parede.');
+    });
+
+    $id('btnResetQ10').addEventListener('click', () => {
+      if (!window.confirm('Restaurar o Quarto nº 10 padrão? A planta atual será substituída.')) return;
+      pushHistory();
+      state = getDefaultQ10();
+      selectedWallId = null;
+      drawStart = null;
+      syncProjectInputs(true);
+      setNav('canvas');
+      updateAll(true);
+      showToast('Quarto nº 10 restaurado.');
+    });
+
+    // ---------- Dados do projeto ----------
+    $id('roomName').addEventListener('input', (e) => {
+      state.roomName = e.target.value;
+      updateAll(false, { skipLists: true });
+    });
+    $id('roomName').addEventListener('change', () => saveState());
+    $id('ceilingHeight').addEventListener('input', (e) => {
+      const v = parseNum(e.target.value);
+      if (Number.isFinite(v) && v > 0) { state.ceilingHeight = v; updateAll(false, { skipLists: true }); }
+    });
+    $id('ceilingHeight').addEventListener('change', () => updateAll(true));
+    $id('wastePct').addEventListener('input', (e) => {
+      const v = parseNum(e.target.value);
+      if (Number.isFinite(v) && v >= 0 && v <= 50) { state.wastePct = v; updateAll(false, { skipLists: true }); }
+    });
+    $id('wastePct').addEventListener('change', () => updateAll(true));
+
+    // ---------- Gerador 4 lados ----------
+    $id('btnToggleQuickMold').addEventListener('click', () => {
+      $id('quickMoldBox').classList.toggle('hidden');
+    });
+    $id('btnGenerateMold').addEventListener('click', () => {
+      const ids = ['qmTop', 'qmDiv', 'qmLeft', 'qmRight', 'qmBLeft', 'qmBRight', 'qmBBottom'];
+      const vals = ids.map(id => parseNum($id(id).value));
+      if (vals.some(v => !Number.isFinite(v) || v <= 0)) {
+        showToast('Confira as 7 medidas da trena (todas maiores que zero).');
+        return;
+      }
+      pushHistory();
+      const geo = buildGeometryFrom4Sides(vals[0], vals[1], vals[2], vals[3], vals[4], vals[5], vals[6]);
+      state.nodes = geo.nodes;
+      state.walls = geo.walls;
+      state.openings = [];
+      state.items = [];
+      if (!state.roomNames.length) state.roomNames = ['Quarto', 'Banheiro'];
+      selectedWallId = null;
+      drawStart = null;
+      setNav('canvas');
+      fitDrawingToCanvas();
+      saveState();
+      showToast('Planta gerada! Portas e itens foram limpos para você reposicionar.');
+    });
+
+    // ---------- Salvar / carregar suítes ----------
+    function suiteKeyFromName(name) {
+      const slug = String(name || 'suite').toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      return slug || 'suite';
+    }
+    $id('btnSaveSuite').addEventListener('click', () => {
+      const key = suiteKeyFromName(state.roomName);
+      savedSuites[key] = deepCopy(state);
+      persistSavedSuites();
+      renderSuitesDropdown(key);
+      showToast(`Suíte “${state.roomName}” salva.`);
+    });
+    $id('savedSuitesSelect').addEventListener('change', (e) => {
+      const suite = savedSuites[e.target.value];
+      if (!suite) return;
+      pushHistory();
+      state = normalizeState(deepCopy(suite));
+      selectedWallId = null;
+      drawStart = null;
+      syncProjectInputs(true);
+      updateAll(true);
+      showToast(`Suíte “${state.roomName}” carregada.`);
+    });
+
+    // ---------- Portas e janelas ----------
+    function nextOpeningCode(type) {
+      const prefix = type === 'Janela' ? 'J' : 'P';
+      let n = state.openings.filter(o => o.type === type).length + 1;
+      while (state.openings.some(o => o.code === prefix + n)) n++;
+      return prefix + n;
+    }
+    $id('btnAddOpening').addEventListener('click', () => {
+      if (!state.walls.length) { showToast('Desenhe uma parede antes de adicionar porta/janela.'); return; }
+      pushHistory();
+      const wallId = (selectedWallId && state.walls.some(w => w.id === selectedWallId))
+        ? selectedWallId : state.walls[0].id;
+      state.openings.push({
+        id: 'op_' + Date.now(), code: nextOpeningCode('Porta'), type: 'Porta',
+        wallId, w: 0.80, h: 2.10, offset: 0.35, flip: false
+      });
+      updateAll(true);
+      showToast('Porta adicionada. Ajuste tipo, parede e medidas no cartão.');
+    });
+
+    $id('openingsList').addEventListener('input', (e) => {
+      const field = e.target.getAttribute('data-op-field');
+      const opId = e.target.getAttribute('data-op-id');
+      if (!field || !opId) return;
+      const op = state.openings.find(o => o.id === opId);
+      if (!op) return;
+      if (field === 'w' || field === 'h') {
+        const v = parseNum(e.target.value);
+        if (Number.isFinite(v) && v > 0) op[field] = v;
+      } else if (field === 'offsetPct') {
+        const v = parseNum(e.target.value);
+        if (Number.isFinite(v)) op.offset = Math.min(0.95, Math.max(0, v / 100));
+      }
+      updateAll(false, { skipLists: true });
+    });
+    $id('openingsList').addEventListener('change', (e) => {
+      const field = e.target.getAttribute('data-op-field');
+      const opId = e.target.getAttribute('data-op-id');
+      if (!field || !opId) { saveState(); return; }
+      const op = state.openings.find(o => o.id === opId);
+      if (!op) return;
+      if (field === 'type') {
+        op.type = e.target.value === 'Janela' ? 'Janela' : 'Porta';
+        op.code = nextOpeningCode(op.type);
+        if (op.type === 'Janela' && op.h > 1.6) op.h = 1.20;
+        if (op.type === 'Porta' && op.h < 1.8) op.h = 2.10;
+      } else if (field === 'wallId') {
+        op.wallId = e.target.value;
+      } else if (field === 'flip') {
+        op.flip = e.target.checked;
+      }
+      updateAll(true);
+    });
+    $id('openingsList').addEventListener('click', (e) => {
+      const delId = e.target.getAttribute('data-op-delete');
+      if (!delId) return;
+      pushHistory();
+      state.openings = state.openings.filter(o => o.id !== delId);
+      updateAll(true);
+      showToast('Abertura apagada.');
+    });
+
+    // ---------- Ambientes (renomear) ----------
+    $id('roomsList').addEventListener('input', (e) => {
+      const idx = e.target.getAttribute('data-room-idx');
+      if (idx === null) return;
+      state.roomNames[Number(idx)] = e.target.value;
+      updateAll(false, { skipLists: true });
+    });
+    $id('roomsList').addEventListener('change', () => updateAll(true));
+
+    // ---------- Itens de layout ----------
+    document.querySelectorAll('.add-item-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const type = btn.getAttribute('data-add-item');
+        const preset = ITEM_PRESETS[type];
+        if (!preset) return;
+        pushHistory();
+        const m = computeMetrics();
+        const cx = m.rooms.length ? m.rooms[0].cx : (VB_BASE_W / PX_PER_M) / 2;
+        const cy = m.rooms.length ? m.rooms[0].cy : (VB_BASE_H / PX_PER_M) / 2;
+        state.items.push({
+          id: 'it_' + Date.now(), type, label: preset.label,
+          x: Number(cx.toFixed(3)), y: Number(cy.toFixed(3)),
+          w: preset.w, d: preset.d, h: preset.h, color: preset.color
+        });
+        updateAll(true);
+        showToast(`${preset.label} inserido(a). Arraste na planta para posicionar.`);
+      });
+    });
+    $id('itemsList').addEventListener('input', (e) => {
+      const field = e.target.getAttribute('data-item-field');
+      const itemId = e.target.getAttribute('data-item-id');
+      if (!field || !itemId) return;
+      const it = state.items.find(i => i.id === itemId);
+      if (!it) return;
+      if (field === 'label') it.label = e.target.value;
+      else {
+        const v = parseNum(e.target.value);
+        if (Number.isFinite(v) && v > 0) it[field] = v;
+      }
+      updateAll(false, { skipLists: true });
+    });
+    $id('itemsList').addEventListener('change', () => updateAll(true));
+    $id('itemsList').addEventListener('click', (e) => {
+      const delId = e.target.getAttribute('data-item-delete');
+      if (!delId) return;
+      pushHistory();
+      state.items = state.items.filter(i => i.id !== delId);
+      updateAll(true);
+      showToast('Item apagado.');
+    });
+
+    // ---------- Abas de tabelas / materiais ----------
+    function setTab(tab) {
+      activeTab = tab;
+      ['m2', 'linear', 'materiais'].forEach((key) => {
+        $id('tab-' + key).classList.toggle('hidden', key !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-tab') === tab;
+        btn.className = 'tab-btn px-3.5 py-2 text-xs font-bold rounded-lg ' +
+          (active ? 'bg-[#1b365d] text-white' : 'bg-slate-100 text-slate-700');
+      });
+    }
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setTab(btn.getAttribute('data-tab')));
+    });
+    ['boxCoverage', 'tilePriceM2', 'paintYield', 'paintCoats'].forEach((id) => {
+      $id(id).addEventListener('input', () => renderMaterials(computeMetrics()));
+    });
+
+    // ---------- Exportações ----------
+    function buildSummaryText(m) {
+      const mat = computeMaterials(m);
+      const lines = [
+        `📐 PLANTA — ${state.roomName || 'Ambiente'}`,
+        `Área total: ${fmt(m.totalArea)} m² (piso +${fmt(state.wastePct || 0, 0)}%: ${fmt(m.totalWaste)} m²)`,
+        ...m.rooms.map(r => `• ${r.name}: ${fmt(r.area)} m² (perímetro ${fmt(r.perim)} m)`),
+        `Pé-direito: ${fmt(state.ceilingHeight)} m`,
+        `Paredes: ${fmt(m.totalPerim)} m lineares · área líq. ${fmt(m.totalWallNet)} m²`,
+        '',
+        'PAREDES:',
+        ...m.wallRows.map(r =>
+          `• ${r.name}: ${fmt(r.len)} m${r.opTags ? ' (' + r.opTags + ')' : ''} — líq. ${fmt(r.netArea)} m²`),
+        '',
+        'MATERIAIS (estimativa):',
+        `• Piso: ${fmt(m.totalWaste)} m² = ${mat.boxes} caixa(s) · R$ ${fmt(mat.tileCost)}`,
+        `• Argamassa: ${mat.mortarBags} saco(s) de 20 kg`,
+        `• Tinta: ${fmt(mat.paintLiters, 1)} L (${mat.paintCans} lata(s) de 3,6 L)`,
+        `• Rodapé: ${fmt(mat.skirting)} m`
+      ];
+      return lines.join('\n');
+    }
+
+    $id('btnCopyWhatsapp').addEventListener('click', async () => {
+      const text = buildSummaryText(computeMetrics());
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Resumo copiado! É só colar no WhatsApp.');
+      } catch (err) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e2) {}
+        document.body.removeChild(ta);
+        showToast(ok ? 'Resumo copiado! É só colar no WhatsApp.' : 'Não consegui copiar neste aparelho.');
+      }
+    });
+
+    $id('btnExportCsv').addEventListener('click', () => {
+      const m = computeMetrics();
+      const mat = computeMaterials(m);
+      const cell = (v) => {
+        const s = String(v ?? '');
+        return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      };
+      const rows = [
+        ['PLANTA', state.roomName || 'Ambiente'],
+        ['Área total (m²)', fmt(m.totalArea)],
+        ['Piso com perda (m²)', fmt(m.totalWaste)],
+        ['Pé-direito (m)', fmt(state.ceilingHeight)],
+        [],
+        ['Ambiente', 'Área (m²)', 'Perímetro (m)'],
+        ...m.rooms.map(r => [r.name, fmt(r.area), fmt(r.perim)]),
+        [],
+        ['Parede', 'Comprimento (m)', 'Área bruta (m²)', 'Vãos (m²)', 'Área líquida (m²)', 'Sobra linear (m)', 'Aberturas'],
+        ...m.wallRows.map(r => [r.name, fmt(r.len), fmt(r.grossArea), fmt(r.opArea), fmt(r.netArea), fmt(r.netLinear), r.opTags]),
+        ['TOTAL', fmt(m.totalPerim), fmt(m.totalWallGross), fmt(m.totalWallGross - m.totalWallNet), fmt(m.totalWallNet), fmt(m.totalLinearNet), ''],
+        [],
+        ['Materiais (estimativa)', 'Quantidade'],
+        ['Caixas de piso', mat.boxes],
+        ['Custo do piso (R$)', fmt(mat.tileCost)],
+        ['Argamassa (sacos 20 kg)', mat.mortarBags],
+        ['Tinta (L)', fmt(mat.paintLiters, 1)],
+        ['Rodapé (m)', fmt(mat.skirting)]
+      ];
+      const csv = '\ufeff' + rows.map(r => r.map(cell).join(';')).join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = suiteKeyFromName(state.roomName) + '-planta.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Planilha CSV baixada.');
+    });
+
+    $id('btnPrint').addEventListener('click', () => {
+      renderHeaderAndKpis(computeMetrics());
+      window.print();
+    });
+
+    // ---------- Modo Foco + trena recolhível ----------
+    function setFocusMode(on) {
+      document.body.classList.toggle('focus-mode', on);
+      if (on) setNav('canvas');
+      showToast(on ? 'Modo Foco: só a prancha. Toque em Sair do Foco para voltar.' : 'Modo Foco desligado.');
+      setTimeout(updateScaleBar, 60);
+    }
+    $id('btnFocus').addEventListener('click', () => setFocusMode(true));
+    $id('btnExitFocus').addEventListener('click', () => setFocusMode(false));
+    function setTapeCollapsed(collapsed) {
+      $id('quickTapeBar').classList.toggle('hidden', collapsed);
+      $id('btnToggleTape').textContent = collapsed ? '📏 Trena' : '📏 Recolher trena';
+      $id('btnToggleTape').style.bottom = collapsed ? '0.625rem' : '4.75rem';
+    }
+    let tapeCollapsed = window.innerWidth < 640;
+    setTapeCollapsed(tapeCollapsed);
+    $id('btnToggleTape').addEventListener('click', () => {
+      tapeCollapsed = !tapeCollapsed;
+      setTapeCollapsed(tapeCollapsed);
+    });
+    window.addEventListener('resize', updateScaleBar);
+    window.addEventListener('orientationchange', () => setTimeout(updateScaleBar, 120));
+
+    // ---------- Inicialização ----------
+    renderSuitesDropdown();
+    syncProjectInputs(true);
+    setTab(activeTab);
+    setNav('canvas');
+    setTool('select');
+    updateAll(false);
+    setTimeout(updateScaleBar, 60);
+  </script>
+</body>
+</html>
