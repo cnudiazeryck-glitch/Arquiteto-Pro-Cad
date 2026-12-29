@@ -489,7 +489,7 @@
   </main>
 
   <!-- VISTA 3D / MAQUETE -->
-  <div id="view3DOverlay" class="fixed inset-0 z-[60] hidden flex-col bg-[#0f172a] no-print" role="dialog" aria-label="Vista 3D do projeto">
+  <div id="view3DOverlay" style="touch-action:none" class="fixed inset-0 z-[60] hidden flex-col bg-[#0f172a] no-print" role="dialog" aria-label="Vista 3D do projeto">
     <div class="flex items-center justify-between gap-2 px-3 py-2 bg-[#1b365d] text-white shrink-0">
       <button id="btnClose3D" type="button" class="px-3 py-2 text-xs font-extrabold rounded-lg bg-amber-600 active:bg-amber-700">← Voltar à planta</button>
       <div class="min-w-0 text-center">
@@ -505,6 +505,8 @@
         <button id="btn3DCorner" type="button" class="px-3 py-2 text-xs font-extrabold rounded-xl bg-white/95 text-[#1b365d] shadow">Vista de canto</button>
         <button id="btn3DTop" type="button" class="px-3 py-2 text-xs font-extrabold rounded-xl bg-white/95 text-[#1b365d] shadow">Vista de cima</button>
         <button id="btn3DLowWalls" type="button" class="px-3 py-2 text-xs font-extrabold rounded-xl bg-amber-500 text-slate-950 shadow">Paredes baixas: ON</button>
+        <button id="btn3DZoomOut" type="button" aria-label="Diminuir zoom" class="w-10 h-10 flex items-center justify-center text-lg font-extrabold rounded-xl bg-white/95 text-[#1b365d] shadow">−</button>
+        <button id="btn3DZoomIn" type="button" aria-label="Aumentar zoom" class="w-10 h-10 flex items-center justify-center text-lg font-extrabold rounded-xl bg-white/95 text-[#1b365d] shadow">+</button>
       </div>
       <div class="absolute top-2 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-slate-900/75 text-white text-[11px] font-bold whitespace-nowrap pointer-events-none">Arraste para girar · pinça para aproximar</div>
     </div>
@@ -689,6 +691,22 @@
       const cx = viewBox.x + viewBox.w / 2;
       const cy = viewBox.y + viewBox.h / 2;
       viewBox = { x: cx - newW / 2, y: cy - newH / 2, w: newW, h: newH };
+      updateSvgViewBox();
+    }
+
+    // Zoom ancorado num ponto da tela (pinça): o ponto sob os dedos fica parado
+    function applyZoomAt(factor, clientX, clientY) {
+      const svg = document.getElementById('floorplanSvg');
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width || !rect.height) { applyZoom(factor); return; }
+      const fx = (clientX - rect.left) / rect.width;
+      const fy = (clientY - rect.top) / rect.height;
+      const anchorX = viewBox.x + fx * viewBox.w;
+      const anchorY = viewBox.y + fy * viewBox.h;
+      zoomLevel = Math.max(0.5, Math.min(4, zoomLevel * factor));
+      const newW = VB_BASE_W / zoomLevel;
+      const newH = VB_BASE_H / zoomLevel;
+      viewBox = { x: anchorX - fx * newW, y: anchorY - fy * newH, w: newW, h: newH };
       updateSvgViewBox();
     }
 
@@ -1322,7 +1340,69 @@
       }
     });
 
+    // Pinça na planta 2D: 2 dedos ampliam/diminuem e movem a folha
+    let suppressClickUntil = 0;
+    (function bind2DPinch() {
+      const pts = new Map();
+      let lastDist = 0, lastMid = null;
+      function start(id, x, y) {
+        pts.set(id, { x, y });
+        if (pts.size === 2) {
+          draggingNodeId = null; draggingItemId = null; isPanning = false;
+          const a = [...pts.values()];
+          lastDist = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+          lastMid = { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 };
+          suppressClickUntil = Date.now() + 400;
+        }
+      }
+      function move(id, x, y) {
+        if (!pts.has(id)) return;
+        pts.set(id, { x, y });
+        if (pts.size < 2) return;
+        const a = [...pts.values()];
+        const dist = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+        const mid = { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 };
+        if (lastDist > 0 && dist > 0) applyZoomAt(dist / lastDist, mid.x, mid.y);
+        if (lastMid) {
+          const rect = svgEl.getBoundingClientRect();
+          if (rect.width && rect.height) {
+            viewBox.x -= ((mid.x - lastMid.x) / rect.width) * viewBox.w;
+            viewBox.y -= ((mid.y - lastMid.y) / rect.height) * viewBox.h;
+            updateSvgViewBox();
+          }
+        }
+        lastDist = dist; lastMid = mid;
+        suppressClickUntil = Date.now() + 400;
+      }
+      function end(id) {
+        pts.delete(id);
+        if (pts.size < 2) { lastDist = 0; lastMid = null; }
+        suppressClickUntil = Date.now() + 300;
+      }
+      // Touch Events: caminho principal no iPhone/Safari
+      svgEl.addEventListener('touchstart', e => {
+        if (e.touches.length >= 2) e.preventDefault();
+        for (const t of e.changedTouches) start('t' + t.identifier, t.clientX, t.clientY);
+      }, { passive: false });
+      svgEl.addEventListener('touchmove', e => {
+        if (e.touches.length >= 2) e.preventDefault();
+        for (const t of e.changedTouches) move('t' + t.identifier, t.clientX, t.clientY);
+      }, { passive: false });
+      const touchEnd = e => { for (const t of e.changedTouches) end('t' + t.identifier); };
+      svgEl.addEventListener('touchend', touchEnd);
+      svgEl.addEventListener('touchcancel', touchEnd);
+      // Pointer Events para mouse/caneta (toque já vai pelos Touch Events)
+      svgEl.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') start('p' + e.pointerId, e.clientX, e.clientY); });
+      svgEl.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') move('p' + e.pointerId, e.clientX, e.clientY); });
+      const ptrEnd = e => { if (e.pointerType !== 'touch') end('p' + e.pointerId); };
+      svgEl.addEventListener('pointerup', ptrEnd);
+      svgEl.addEventListener('pointercancel', ptrEnd);
+      ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev =>
+        svgEl.addEventListener(ev, e => e.preventDefault()));
+    })();
+
     svgEl.addEventListener('click', (e) => {
+      if (Date.now() < suppressClickUntil) return;
       if (panMode) return;
       if (activeTool === 'select') {
         if (selectedWallId) {
@@ -2364,6 +2444,8 @@
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
         canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
       }
+      canvas.dataset.scale = String(view3D.scale);
+      canvas.dataset.yaw = String(view3D.yaw);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const grad = ctx.createLinearGradient(0, 0, 0, h);
       grad.addColorStop(0, '#dbeafe'); grad.addColorStop(0.55, '#f1f5f9'); grad.addColorStop(1, '#e2e8f0');
@@ -2424,41 +2506,96 @@
       draw3D();
     });
 
-    // Gestos: 1 dedo/mouse gira; pinça aproxima; 2 dedos movem
+    // Gestos 3D: 1 dedo/mouse gira; pinça aproxima/afasta; 2 dedos movem.
+    // No iPhone/Safari o caminho principal é Touch Events (Pointer Events de
+    // dois toques são frágeis lá); Pointer Events ficam para mouse/caneta.
     (function bind3DGestures() {
       const canvas = $id('canvas3D');
       const pointers = new Map();
       let lastPinch = 0, lastMid = null;
-      canvas.addEventListener('pointerdown', e => {
-        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-        lastPinch = 0; lastMid = null;
-      });
-      canvas.addEventListener('pointermove', e => {
-        if (!pointers.has(e.pointerId)) return;
-        const prev = pointers.get(e.pointerId);
-        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const clampScale = v => Math.max(6, Math.min(320, v));
+
+      function gestureStart(id, x, y) {
+        pointers.set(id, { x, y });
+        if (pointers.size === 2) {
+          const pts = [...pointers.values()];
+          lastPinch = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          lastMid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+        } else { lastPinch = 0; lastMid = null; }
+      }
+      function gestureMove(id, x, y) {
+        if (!pointers.has(id)) return;
+        const prev = pointers.get(id);
+        pointers.set(id, { x, y });
         const pts = [...pointers.values()];
         if (pts.length === 1) {
-          view3D.yaw += (e.clientX - prev.x) * 0.008;
-          view3D.pitch = Math.max(0.08, Math.min(1.45, view3D.pitch + (e.clientY - prev.y) * 0.006));
+          view3D.yaw += (x - prev.x) * 0.008;
+          view3D.pitch = Math.max(0.08, Math.min(1.45, view3D.pitch + (y - prev.y) * 0.006));
         } else if (pts.length >= 2) {
           const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
           const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
-          if (lastPinch > 0) view3D.scale = Math.max(8, Math.min(220, view3D.scale * dist / lastPinch));
+          if (lastPinch > 0 && dist > 0) view3D.scale = clampScale(view3D.scale * dist / lastPinch);
           if (lastMid) { view3D.panX += mid.x - lastMid.x; view3D.panY += mid.y - lastMid.y; }
           lastPinch = dist; lastMid = mid;
         }
         draw3D();
+      }
+      function gestureEnd(id) {
+        pointers.delete(id);
+        if (pointers.size === 1) {
+          // sobrou 1 dedo: reancora para girar sem pulo
+          lastPinch = 0; lastMid = null;
+        } else if (pointers.size >= 2) {
+          const pts = [...pointers.values()];
+          lastPinch = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          lastMid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+        } else { lastPinch = 0; lastMid = null; }
+      }
+
+      // Touch Events (iPhone/Safari): preventDefault para o Safari não dar
+      // zoom na página nem rolar; passive:false é obrigatório para isso.
+      canvas.addEventListener('touchstart', e => {
+        e.preventDefault();
+        for (const t of e.changedTouches) gestureStart('t' + t.identifier, t.clientX, t.clientY);
+      }, { passive: false });
+      canvas.addEventListener('touchmove', e => {
+        e.preventDefault();
+        for (const t of e.changedTouches) gestureMove('t' + t.identifier, t.clientX, t.clientY);
+      }, { passive: false });
+      const touchEnd = e => {
+        e.preventDefault();
+        for (const t of e.changedTouches) gestureEnd('t' + t.identifier);
+      };
+      canvas.addEventListener('touchend', touchEnd, { passive: false });
+      canvas.addEventListener('touchcancel', touchEnd, { passive: false });
+      // Gestos proprietários do Safari (pinça de página)
+      ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev =>
+        canvas.addEventListener(ev, e => e.preventDefault()));
+
+      // Pointer Events: mouse e caneta (toque já tratado acima, sem duplicar)
+      canvas.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'touch') return;
+        e.preventDefault();
+        gestureStart('p' + e.pointerId, e.clientX, e.clientY);
+        try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       });
-      const release = e => { pointers.delete(e.pointerId); lastPinch = 0; lastMid = null; };
-      canvas.addEventListener('pointerup', release);
-      canvas.addEventListener('pointercancel', release);
+      canvas.addEventListener('pointermove', e => {
+        if (e.pointerType === 'touch') return;
+        gestureMove('p' + e.pointerId, e.clientX, e.clientY);
+      });
+      const ptrEnd = e => { if (e.pointerType !== 'touch') gestureEnd('p' + e.pointerId); };
+      canvas.addEventListener('pointerup', ptrEnd);
+      canvas.addEventListener('pointercancel', ptrEnd);
       canvas.addEventListener('wheel', e => {
         e.preventDefault();
-        view3D.scale = Math.max(8, Math.min(220, view3D.scale * (e.deltaY < 0 ? 1.1 : 0.9)));
+        view3D.scale = clampScale(view3D.scale * (e.deltaY < 0 ? 1.1 : 0.9));
         draw3D();
       }, { passive: false });
+
+      // Botões + / −: alternativa visível ao gesto
+      $id('btn3DZoomIn').addEventListener('click', () => { view3D.scale = clampScale(view3D.scale * 1.25); draw3D(); });
+      $id('btn3DZoomOut').addEventListener('click', () => { view3D.scale = clampScale(view3D.scale * 0.8); draw3D(); });
+
       window.addEventListener('resize', () => { if (view3D.open) draw3D(); });
       window.addEventListener('orientationchange', () => setTimeout(() => { if (view3D.open) { fit3D(); draw3D(); } }, 150));
     })();
