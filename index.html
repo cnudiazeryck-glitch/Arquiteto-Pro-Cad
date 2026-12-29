@@ -79,6 +79,9 @@
 
     <!-- Ações Globais -->
     <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btnView3D" type="button" class="px-2.5 py-1 text-xs font-extrabold rounded-md bg-emerald-600 active:bg-emerald-700 text-white">
+        🧊 Vista 3D
+      </button>
       <button id="btnFocus" type="button" class="px-2.5 py-1 text-xs font-extrabold rounded-md bg-amber-600 active:bg-amber-700 text-white">
         ⛶ Foco
       </button>
@@ -181,6 +184,9 @@
           ⛶ Sair do Foco
         </button>
 
+        <button id="btnView3DCanvas" type="button" class="absolute right-2.5 bottom-2.5 z-30 px-3 py-2 text-xs font-extrabold rounded-xl bg-emerald-600 text-white shadow-xl border border-emerald-300/60 no-print">
+          🧊 Vista 3D
+        </button>
         <button id="btnToggleTape" type="button" class="absolute left-2.5 bottom-2.5 z-30 px-3 py-2 text-xs font-extrabold rounded-xl bg-slate-900/90 text-amber-400 shadow-xl border border-slate-700 no-print">
           📏 Trena
         </button>
@@ -481,6 +487,28 @@
     </section>
 
   </main>
+
+  <!-- VISTA 3D / MAQUETE -->
+  <div id="view3DOverlay" class="fixed inset-0 z-[60] hidden flex-col bg-[#0f172a] no-print" role="dialog" aria-label="Vista 3D do projeto">
+    <div class="flex items-center justify-between gap-2 px-3 py-2 bg-[#1b365d] text-white shrink-0">
+      <button id="btnClose3D" type="button" class="px-3 py-2 text-xs font-extrabold rounded-lg bg-amber-600 active:bg-amber-700">← Voltar à planta</button>
+      <div class="min-w-0 text-center">
+        <div id="view3DTitle" class="text-sm font-extrabold truncate">Projeto</div>
+        <div id="view3DSubtitle" class="text-[11px] font-bold text-amber-300 tabular-nums"></div>
+      </div>
+      <span class="w-[118px] shrink-0 hidden sm:block"></span>
+    </div>
+    <div class="relative flex-1 overflow-hidden">
+      <canvas id="canvas3D" class="absolute inset-0 w-full h-full block" style="touch-action:none"></canvas>
+      <div id="view3DError" class="hidden absolute inset-0 items-center justify-center p-6 text-center text-white text-sm font-bold"></div>
+      <div class="absolute left-2 right-2 bottom-2 flex flex-wrap items-center justify-center gap-1.5">
+        <button id="btn3DCorner" type="button" class="px-3 py-2 text-xs font-extrabold rounded-xl bg-white/95 text-[#1b365d] shadow">Vista de canto</button>
+        <button id="btn3DTop" type="button" class="px-3 py-2 text-xs font-extrabold rounded-xl bg-white/95 text-[#1b365d] shadow">Vista de cima</button>
+        <button id="btn3DLowWalls" type="button" class="px-3 py-2 text-xs font-extrabold rounded-xl bg-amber-500 text-slate-950 shadow">Paredes baixas: ON</button>
+      </div>
+      <div class="absolute top-2 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-slate-900/75 text-white text-[11px] font-bold whitespace-nowrap pointer-events-none">Arraste para girar · pinça para aproximar</div>
+    </div>
+  </div>
 
   <script>
     // =========================================================================
@@ -2211,6 +2239,229 @@
     });
     window.addEventListener('resize', updateScaleBar);
     window.addEventListener('orientationchange', () => setTimeout(updateScaleBar, 120));
+
+    // ---------- Vista 3D (maquete, canvas próprio, sem CDN) ----------
+    const view3D = { yaw: -0.65, pitch: 0.85, scale: 42, panX: 0, panY: 0, lowWalls: true, open: false, cx: 0, cy: 0 };
+    const WALL_THICK = 0.12;
+
+    function shadeColor(hex, f) {
+      const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+      if (!m) return hex || '#cbd5e1';
+      const n = parseInt(m[1], 16);
+      const r = Math.min(255, Math.round(((n >> 16) & 255) * f));
+      const g = Math.min(255, Math.round(((n >> 8) & 255) * f));
+      const b = Math.min(255, Math.round((n & 255) * f));
+      return `rgb(${r},${g},${b})`;
+    }
+
+    // Caixa orientada: centro (cx,cy) na planta, eixo u (comprimento len),
+    // eixo v perpendicular (espessura thick), de z0 até z1.
+    function pushBox(faces, cx, cy, ux, uy, len, thick, z0, z1, color) {
+      if (len <= 0.001 || z1 - z0 <= 0.001) return;
+      const vx = -uy, vy = ux;
+      const hl = len / 2, ht = thick / 2;
+      const corner = (su, sv, z) => ({ x: cx + ux * su * hl + vx * sv * ht, y: cy + uy * su * hl + vy * sv * ht, z });
+      const c = [
+        corner(-1, -1, z0), corner(1, -1, z0), corner(1, 1, z0), corner(-1, 1, z0),
+        corner(-1, -1, z1), corner(1, -1, z1), corner(1, 1, z1), corner(-1, 1, z1)
+      ];
+      const defs = [
+        { idx: [4, 5, 6, 7], f: 1.12 },  // topo
+        { idx: [0, 1, 5, 4], f: 0.82 },  // lado -v
+        { idx: [2, 3, 7, 6], f: 0.95 },  // lado +v
+        { idx: [1, 2, 6, 5], f: 0.72 },  // ponta +u
+        { idx: [3, 0, 4, 7], f: 0.88 }   // ponta -u
+      ];
+      defs.forEach(d => faces.push({ pts: d.idx.map(i => c[i]), color: shadeColor(color, d.f), stroke: 'rgba(27,54,93,0.35)' }));
+    }
+
+    function build3DFaces() {
+      const faces = [];
+      const ceil = Math.max(0.5, state.ceilingHeight || 2.4);
+      const wallTop = view3D.lowWalls ? Math.min(1.2, ceil) : ceil;
+
+      // Piso dos ambientes fechados
+      const rooms = detectClosedRooms();
+      rooms.forEach((r, ri) => {
+        const col = ri % 2 === 0 ? '#e7d8bd' : '#d9e6ec';
+        for (let i = 1; i + 1 < r.pts.length; i++) {
+          faces.push({
+            pts: [r.pts[0], r.pts[i], r.pts[i + 1]].map(p => ({ x: p.x, y: p.y, z: 0.01 })),
+            color: col, stroke: 'rgba(27,54,93,0.18)'
+          });
+        }
+      });
+
+      // Paredes com vãos reais de portas/janelas
+      state.walls.forEach(w => {
+        const a = getNode(w.n1), b = getNode(w.n2);
+        if (!a || !b) return;
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        if (len <= 0.01) return;
+        const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
+        const ops = state.openings.filter(o => o.wallId === w.id)
+          .map(o => {
+            const start = Math.max(0, Math.min(len, (o.offset || 0) * len));
+            const end = Math.max(start, Math.min(len, start + Math.min(o.w || 0.8, len)));
+            const sill = o.type === 'Janela' ? Math.min(1.0, Math.max(0, ceil - (o.h || 1.2))) : 0;
+            const top = Math.min(ceil, sill + (o.h || 2.1));
+            return { start, end, sill, top };
+          })
+          .filter(o => o.end - o.start > 0.01)
+          .sort((p, q) => p.start - q.start);
+
+        const seg = (s0, s1, z0, z1) => {
+          const mid = (s0 + s1) / 2;
+          pushBox(faces, a.x + ux * mid, a.y + uy * mid, ux, uy, s1 - s0, WALL_THICK, z0, Math.min(z1, wallTop), '#f3ead9');
+        };
+        let cursor = 0;
+        ops.forEach(o => {
+          if (o.start > cursor) seg(cursor, o.start, 0, ceil);
+          if (o.sill > 0.01) seg(o.start, o.end, 0, o.sill);          // peitoril da janela
+          if (o.top < ceil - 0.01) seg(o.start, o.end, o.top, ceil);  // verga sobre o vão
+          cursor = Math.max(cursor, o.end);
+        });
+        if (cursor < len) seg(cursor, len, 0, ceil);
+      });
+
+      // Itens de layout como blocos
+      (state.items || []).forEach(it => {
+        pushBox(faces, it.x, it.y, 1, 0, it.w || 0.5, it.d || 0.5, 0, Math.max(0.05, it.h || 0.5), it.color || '#cbd5e1');
+      });
+
+      return faces;
+    }
+
+    function project3D(p, w, h) {
+      const x = p.x - view3D.cx, y = p.y - view3D.cy;
+      const cyaw = Math.cos(view3D.yaw), syaw = Math.sin(view3D.yaw);
+      const rx = x * cyaw - y * syaw;
+      const ry = x * syaw + y * cyaw;
+      const cp = Math.cos(view3D.pitch), sp = Math.sin(view3D.pitch);
+      const sy = ry * cp - p.z * sp;
+      const depth = ry * sp + p.z * cp;
+      return {
+        sx: w / 2 + view3D.panX + rx * view3D.scale,
+        sy: h / 2 + view3D.panY + sy * view3D.scale,
+        depth
+      };
+    }
+
+    function draw3D() {
+      const canvas = $id('canvas3D');
+      const err = $id('view3DError');
+      let ctx = null;
+      try { ctx = canvas.getContext('2d'); } catch (e) { ctx = null; }
+      if (!ctx) {
+        err.textContent = 'Não consegui abrir a vista 3D neste aparelho. Volte à planta e tente de novo.';
+        err.classList.remove('hidden'); err.classList.add('flex');
+        return;
+      }
+      err.classList.add('hidden'); err.classList.remove('flex');
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = canvas.clientWidth || window.innerWidth;
+      const h = canvas.clientHeight || window.innerHeight;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#dbeafe'); grad.addColorStop(0.55, '#f1f5f9'); grad.addColorStop(1, '#e2e8f0');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+
+      // Chão/grade discreta ao redor
+      const faces = build3DFaces();
+      const projected = faces.map(f => {
+        const pts = f.pts.map(p => project3D(p, w, h));
+        return { pts, color: f.color, stroke: f.stroke, depth: pts.reduce((s, p) => s + p.depth, 0) / pts.length };
+      }).sort((a, b) => a.depth - b.depth);
+
+      projected.forEach(f => {
+        ctx.beginPath();
+        f.pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.sx, p.sy) : ctx.lineTo(p.sx, p.sy));
+        ctx.closePath();
+        ctx.fillStyle = f.color; ctx.fill();
+        if (f.stroke) { ctx.strokeStyle = f.stroke; ctx.lineWidth = 1; ctx.stroke(); }
+      });
+    }
+
+    function fit3D() {
+      const pts = state.nodes.length ? state.nodes : [{ x: 0, y: 0 }, { x: 4, y: 4 }];
+      const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+      view3D.cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+      view3D.cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 2);
+      const canvas = $id('canvas3D');
+      const w = canvas.clientWidth || window.innerWidth;
+      const h = canvas.clientHeight || window.innerHeight;
+      view3D.scale = Math.max(12, Math.min(w, h) * 0.92 / (span * 1.25));
+      view3D.panX = 0; view3D.panY = 0;
+    }
+
+    function open3D() {
+      const m = computeMetrics();
+      $id('view3DTitle').textContent = state.roomName || 'Projeto';
+      $id('view3DSubtitle').textContent =
+        `${fmt(m.totalArea)} m² · pé-direito ${fmt(state.ceilingHeight)} m`;
+      const ov = $id('view3DOverlay');
+      ov.classList.remove('hidden'); ov.classList.add('flex');
+      view3D.open = true;
+      requestAnimationFrame(() => { fit3D(); draw3D(); });
+    }
+    function close3D() {
+      const ov = $id('view3DOverlay');
+      ov.classList.add('hidden'); ov.classList.remove('flex');
+      view3D.open = false;
+    }
+    $id('btnView3D').addEventListener('click', open3D);
+    $id('btnView3DCanvas').addEventListener('click', open3D);
+    $id('btnClose3D').addEventListener('click', close3D);
+    $id('btn3DCorner').addEventListener('click', () => { view3D.yaw = -0.65; view3D.pitch = 0.85; fit3D(); draw3D(); });
+    $id('btn3DTop').addEventListener('click', () => { view3D.yaw = 0; view3D.pitch = 0.12; fit3D(); draw3D(); });
+    $id('btn3DLowWalls').addEventListener('click', (e) => {
+      view3D.lowWalls = !view3D.lowWalls;
+      e.currentTarget.textContent = view3D.lowWalls ? 'Paredes baixas: ON' : 'Paredes baixas: OFF';
+      draw3D();
+    });
+
+    // Gestos: 1 dedo/mouse gira; pinça aproxima; 2 dedos movem
+    (function bind3DGestures() {
+      const canvas = $id('canvas3D');
+      const pointers = new Map();
+      let lastPinch = 0, lastMid = null;
+      canvas.addEventListener('pointerdown', e => {
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+        lastPinch = 0; lastMid = null;
+      });
+      canvas.addEventListener('pointermove', e => {
+        if (!pointers.has(e.pointerId)) return;
+        const prev = pointers.get(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const pts = [...pointers.values()];
+        if (pts.length === 1) {
+          view3D.yaw += (e.clientX - prev.x) * 0.008;
+          view3D.pitch = Math.max(0.08, Math.min(1.45, view3D.pitch + (e.clientY - prev.y) * 0.006));
+        } else if (pts.length >= 2) {
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+          if (lastPinch > 0) view3D.scale = Math.max(8, Math.min(220, view3D.scale * dist / lastPinch));
+          if (lastMid) { view3D.panX += mid.x - lastMid.x; view3D.panY += mid.y - lastMid.y; }
+          lastPinch = dist; lastMid = mid;
+        }
+        draw3D();
+      });
+      const release = e => { pointers.delete(e.pointerId); lastPinch = 0; lastMid = null; };
+      canvas.addEventListener('pointerup', release);
+      canvas.addEventListener('pointercancel', release);
+      canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        view3D.scale = Math.max(8, Math.min(220, view3D.scale * (e.deltaY < 0 ? 1.1 : 0.9)));
+        draw3D();
+      }, { passive: false });
+      window.addEventListener('resize', () => { if (view3D.open) draw3D(); });
+      window.addEventListener('orientationchange', () => setTimeout(() => { if (view3D.open) { fit3D(); draw3D(); } }, 150));
+    })();
 
     // ---------- Inicialização ----------
     renderSuitesDropdown();
