@@ -1018,6 +1018,155 @@
       updateAll(false);
     }
 
+
+    // ------------------------------------------------------------------
+    // Rótulos de medida/ângulo sem um tampar o outro:
+    // cada caixinha testa posições candidatas (ao longo da própria
+    // parede, do outro lado, mais afastada) e fica na primeira sem
+    // colisão com outra medida, ponto de arrastar, caixa do ambiente
+    // ou parede cruzando. Deslocar, nunca encolher a fonte.
+    // ------------------------------------------------------------------
+    function labelRect(cx, cy, w, h) {
+      return { x: cx - w / 2, y: cy - h / 2, w, h, cx, cy };
+    }
+
+    function rectOverlapArea(a, b, pad) {
+      const p = pad || 0;
+      const dx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) + p;
+      const dy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) + p;
+      return (dx > 0 && dy > 0) ? dx * dy : 0;
+    }
+
+    function distPointToSegment(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len2 = dx * dx + dy * dy;
+      let t = len2 ? ((px - x1) * dx + (py - y1) * dy) / len2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
+    }
+
+    // Quanto uma parede (segmento) invade o retângulo do rótulo.
+    function segmentRectIntrusion(rect, seg) {
+      const steps = Math.max(2, Math.ceil(Math.hypot(seg.x2 - seg.x1, seg.y2 - seg.y1) / 4));
+      let inside = 0;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const x = seg.x1 + (seg.x2 - seg.x1) * t;
+        const y = seg.y1 + (seg.y2 - seg.y1) * t;
+        if (x > rect.x - 2 && x < rect.x + rect.w + 2 && y > rect.y - 2 && y < rect.y + rect.h + 2) inside++;
+      }
+      return inside;
+    }
+
+    function scoreLabelCandidate(rect, placed, obstacles, segments, idealCx, idealCy) {
+      let score = Math.hypot(rect.cx - idealCx, rect.cy - idealCy) * 1.1;
+      placed.forEach(other => { score += rectOverlapArea(rect, other, 3) * 30; });
+      obstacles.forEach(ob => { score += rectOverlapArea(rect, ob.rect, 2) * (ob.weight || 10); });
+      segments.forEach(seg => { score += segmentRectIntrusion(rect, seg) * 60; });
+      return score;
+    }
+
+    // walls: [{id,x1,y1,x2,y2,text,isSel}] em px. Devolve Map id -> rect.
+    function layoutMeasureLabels(walls, obstacles) {
+      const segments = walls.map(w => ({ x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2 }));
+      // Selecionada primeiro (fica no lugar ideal), depois as mais
+      // curtas (têm menos espaço para desviar ao longo da parede).
+      const order = walls.slice().sort((a, b) => {
+        if (!!a.isSel !== !!b.isSel) return a.isSel ? -1 : 1;
+        return Math.hypot(a.x2 - a.x1, a.y2 - a.y1) - Math.hypot(b.x2 - b.x1, b.y2 - b.y1);
+      });
+      const placed = [];
+      const result = new Map();
+      order.forEach(w => {
+        const dx = w.x2 - w.x1;
+        const dy = w.y2 - w.y1;
+        const segLen = Math.hypot(dx, dy);
+        const ux = segLen ? dx / segLen : 1;
+        const uy = segLen ? dy / segLen : 0;
+        const nx = -uy;
+        const ny = ux;
+        const width = Math.max(54, w.text.length * 6.9 + 14);
+        const height = 19;
+        const idealCx = (w.x1 + w.x2) / 2 + nx * 18;
+        const idealCy = (w.y1 + w.y2) / 2 + ny * 18;
+        const candidates = [];
+        const ts = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88, 0.05, 0.95];
+        const offsets = [18, -18, 33, -33, 48, -48, 64, -64, 82, -82];
+        if (segLen >= 24) {
+          offsets.forEach(off => ts.forEach(t => {
+            candidates.push({
+              cx: w.x1 + dx * t + nx * off,
+              cy: w.y1 + dy * t + ny * off,
+              extra: Math.abs(off - 18) * 0.55
+            });
+          }));
+        }
+        // Parede curtinha/zerada (ou planta muito densa): leque ao redor
+        // do meio, para o rótulo sair de cima do ponto de arrastar.
+        const mx = (w.x1 + w.x2) / 2;
+        const my = (w.y1 + w.y2) / 2;
+        [30, 44, 58, 74, 92].forEach(radius => {
+          for (let k = 0; k < 12; k++) {
+            const ang = (k / 12) * Math.PI * 2 + Math.PI / 12;
+            candidates.push({
+              cx: mx + Math.cos(ang) * radius,
+              cy: my + Math.sin(ang) * radius,
+              extra: segLen >= 24 ? 46 : radius * 0.35
+            });
+          }
+        });
+        let best = null;
+        let bestScore = Infinity;
+        candidates.forEach(c => {
+          const rect = labelRect(c.cx, c.cy, width, height);
+          // A própria parede pode passar atrás da caixinha (estilo
+          // atual); o que não pode é outra parede cruzar o rótulo.
+          const otherSegments = segments.filter((seg, i) => walls[i].id !== w.id);
+          const score = scoreLabelCandidate(rect, placed, obstacles, otherSegments, idealCx, idealCy) + c.extra;
+          if (score < bestScore) { bestScore = score; best = rect; }
+        });
+        placed.push(best);
+        result.set(w.id, best);
+      });
+      return result;
+    }
+
+    // Ângulos: afastados do canto em direção ao centro do ambiente,
+    // desviando de medidas já colocadas, pontos e paredes.
+    function layoutAngleLabels(corners, obstacles, segments) {
+      const placed = [];
+      return corners.map(ca => {
+        const text = ca.deg + '°';
+        const width = Math.max(30, text.length * 7.2 + 8);
+        const height = 16;
+        let vx = ca.cx - ca.x;
+        let vy = ca.cy - ca.y;
+        const vlen = Math.hypot(vx, vy) || 1;
+        vx /= vlen; vy /= vlen;
+        const px = -vy;
+        const py = vx;
+        const idealCx = ca.x + vx * 36;
+        const idealCy = ca.y + vy * 36;
+        let best = null;
+        let bestScore = Infinity;
+        [36, 48, 60, 74, 90].forEach(dist => {
+          [0, 18, -18, 36, -36].forEach(shift => {
+            const rect = labelRect(
+              ca.x + vx * dist + px * shift,
+              ca.y + vy * dist + py * shift,
+              width, height
+            );
+            const score = scoreLabelCandidate(rect, placed, obstacles, segments, idealCx, idealCy)
+              + Math.abs(dist - 36) * 0.5 + Math.abs(shift) * 0.4;
+            if (score < bestScore) { bestScore = score; best = rect; }
+          });
+        });
+        placed.push(best);
+        return { deg: ca.deg, rect: best };
+      });
+    }
+
     function renderSvg(m) {
       const svg = document.getElementById('floorplanSvg');
 
@@ -1037,18 +1186,8 @@
         const sx = r.cx * PX_PER_M;
         const sy = r.cy * PX_PER_M;
 
-        const anglesSvg = showAngles ? r.cornerAngles.map(ca => {
-          const ax = (ca.x * 0.80 + r.cx * 0.20) * PX_PER_M;
-          const ay = (ca.y * 0.80 + r.cy * 0.20) * PX_PER_M;
-          const is90 = Math.abs(ca.deg - 90) <= 1;
-          return `
-            <text x="${ax}" y="${ay + 3.5}" font-size="10.5" font-weight="800" fill="${is90 ? '#059669' : '#d97706'}" text-anchor="middle" pointer-events="none">${ca.deg}°</text>
-          `;
-        }).join('') : '';
-
         return `
           <polygon points="${polyPts}" fill="${fill}" opacity="0.95" />
-          ${anglesSvg}
           <g pointer-events="none">
             <rect x="${sx - 58}" y="${sy - 24}" width="116" height="48" rx="6" fill="#ffffff" fill-opacity="0.94" stroke="#1b365d" stroke-width="1.3"/>
             <text x="${sx}" y="${sy - 6}" font-size="11" font-weight="800" fill="#1b365d" text-anchor="middle">${escapeHtml(r.name.toUpperCase())}</text>
@@ -1072,34 +1211,117 @@
         `;
       }).join('');
 
-      const wallsSvg = state.walls.map((w) => {
+      // Geometria das paredes + obstáculos para os rótulos desviarem:
+      // pontos de arrastar, caixa do ambiente, nome dos itens e
+      // códigos de porta/janela.
+      const wallGeoms = state.walls.map((w) => {
         const a = getNode(w.n1);
         const b = getNode(w.n2);
-        if (!a || !b) return '';
-        const x1 = a.x * PX_PER_M;
-        const y1 = a.y * PX_PER_M;
-        const x2 = b.x * PX_PER_M;
-        const y2 = b.y * PX_PER_M;
+        if (!a || !b) return null;
         const len = Math.hypot(b.x - a.x, b.y - a.y);
-        const isSel = w.id === selectedWallId;
-        const strokeCol = isSel ? '#d97706' : '#1b365d';
+        return {
+          id: w.id,
+          x1: a.x * PX_PER_M, y1: a.y * PX_PER_M,
+          x2: b.x * PX_PER_M, y2: b.y * PX_PER_M,
+          len,
+          text: fmt(len) + ' m',
+          isSel: w.id === selectedWallId
+        };
+      }).filter(Boolean);
 
-        const mx = (x1 + x2) / 2;
-        const my = (y1 + y2) / 2;
-        const dx = x2 - x1;
-        const dy = y2 - y1;
-        const segLen = Math.hypot(dx, dy) || 1;
-        const nx = -dy / segLen;
-        const ny = dx / segLen;
-        const lx = mx + nx * 18;
-        const ly = my + ny * 18;
+      const labelObstacles = [];
+      state.nodes.forEach(n => {
+        labelObstacles.push({ rect: labelRect(n.x * PX_PER_M, n.y * PX_PER_M, 27, 27), weight: 14 });
+      });
+      m.rooms.forEach(r => {
+        labelObstacles.push({ rect: labelRect(r.cx * PX_PER_M, r.cy * PX_PER_M, 120, 52), weight: 9 });
+      });
+      (state.items || []).forEach(it => {
+        const iw = Math.max(70, (String(it.label).length + 7) * 6.2);
+        labelObstacles.push({
+          rect: labelRect(it.x * PX_PER_M, it.y * PX_PER_M - ((it.d || 0.2) * PX_PER_M) / 2 - 6, iw, 15),
+          weight: 7
+        });
+      });
+      state.openings.forEach(op => {
+        const w = state.walls.find(wall => wall.id === op.wallId);
+        if (!w) return;
+        const a = getNode(w.n1);
+        const b = getNode(w.n2);
+        if (!a || !b) return;
+        const wallLenM = Math.hypot(b.x - a.x, b.y - a.y);
+        if (wallLenM <= 0.1) return;
+        const x1 = a.x * PX_PER_M, y1 = a.y * PX_PER_M;
+        const dx = (b.x - a.x) * PX_PER_M, dy = (b.y - a.y) * PX_PER_M;
+        const segLen = Math.hypot(dx, dy);
+        const ux = dx / segLen, uy = dy / segLen;
+        const dirSign = op.flip ? -1 : 1;
+        const nx = (-uy) * dirSign, ny = ux * dirSign;
+        const wPx = Math.min(segLen * 0.85, (op.w / wallLenM) * segLen);
+        const off = Math.min(0.85, Math.max(0.05, op.offset ?? 0.35));
+        const sx = x1 + dx * off, sy = y1 + dy * off;
+        let lx, ly;
+        if (op.type === 'Janela') {
+          lx = sx + ux * wPx / 2 - nx * 14;
+          ly = sy + uy * wPx / 2 - ny * 14;
+        } else {
+          lx = (sx + sx + nx * wPx) / 2 + ux * 10;
+          ly = (sy + sy + ny * wPx) / 2 + uy * 10;
+        }
+        labelObstacles.push({ rect: labelRect(lx, ly, 46, 16), weight: 7 });
+      });
+      if (activeTool === 'wall' && drawStart) {
+        labelObstacles.push({
+          rect: labelRect(drawStart.x * PX_PER_M, drawStart.y * PX_PER_M - 20, 76, 62),
+          weight: 8
+        });
+      }
 
+      const measureLayout = layoutMeasureLabels(wallGeoms, labelObstacles);
+      const wallSegments = wallGeoms.map(g => ({ x1: g.x1, y1: g.y1, x2: g.x2, y2: g.y2 }));
+
+      const angleCorners = [];
+      if (showAngles) {
+        m.rooms.forEach(r => {
+          r.cornerAngles.forEach(ca => {
+            angleCorners.push({
+              x: ca.x * PX_PER_M, y: ca.y * PX_PER_M,
+              cx: r.cx * PX_PER_M, cy: r.cy * PX_PER_M,
+              deg: ca.deg
+            });
+          });
+        });
+      }
+      const angleLayout = layoutAngleLabels(
+        angleCorners,
+        labelObstacles.concat(Array.from(measureLayout.values()).map(rect => ({ rect, weight: 30 }))),
+        wallSegments
+      );
+      const anglesSvg = angleLayout.map(({ deg, rect }) => {
+        const is90 = Math.abs(deg - 90) <= 1;
+        return `<text x="${rect.cx}" y="${rect.cy + 3.5}" font-size="10.5" font-weight="800" fill="${is90 ? '#059669' : '#d97706'}" stroke="#ffffff" stroke-width="3.5" paint-order="stroke" text-anchor="middle" pointer-events="none">${deg}°</text>`;
+      }).join('');
+
+      const wallsSvg = wallGeoms.map((g) => {
+        const strokeCol = g.isSel ? '#d97706' : '#1b365d';
         return `
-          <g class="wall-group" data-wall-id="${w.id}" style="cursor:pointer;">
-            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="32" />
-            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${strokeCol}" stroke-width="${isSel ? 9 : 6.5}" stroke-linecap="round" />
-            <rect x="${lx - 27}" y="${ly - 10}" width="54" height="19" rx="4" fill="${isSel ? '#fef3c7' : '#ffffff'}" stroke="${isSel ? '#d97706' : '#94a3b8'}" stroke-width="1.2"/>
-            <text x="${lx}" y="${ly + 3.5}" font-size="10.5" font-weight="800" fill="${isSel ? '#b45309' : '#1b365d'}" text-anchor="middle">${fmt(len)} m</text>
+          <g class="wall-group" data-wall-id="${g.id}" style="cursor:pointer;">
+            <line x1="${g.x1}" y1="${g.y1}" x2="${g.x2}" y2="${g.y2}" stroke="transparent" stroke-width="32" />
+            <line x1="${g.x1}" y1="${g.y1}" x2="${g.x2}" y2="${g.y2}" stroke="${strokeCol}" stroke-width="${g.isSel ? 9 : 6.5}" stroke-linecap="round" />
+          </g>
+        `;
+      }).join('');
+
+      // Rótulos por cima de paredes/pontos (nunca tampados), mas sem
+      // bloquear o toque: pointer-events desligado, o arrastar do
+      // ponto e o clique na parede continuam funcionando.
+      const wallLabelsSvg = wallGeoms.map((g) => {
+        const rect = measureLayout.get(g.id);
+        if (!rect) return '';
+        return `
+          <g pointer-events="none">
+            <rect x="${rect.x}" y="${rect.y}" width="${rect.w}" height="${rect.h}" rx="4" fill="${g.isSel ? '#fef3c7' : '#ffffff'}" stroke="${g.isSel ? '#d97706' : '#94a3b8'}" stroke-width="1.2"/>
+            <text x="${rect.cx}" y="${rect.cy + 3.5}" font-size="10.5" font-weight="800" fill="${g.isSel ? '#b45309' : '#1b365d'}" text-anchor="middle">${g.text}</text>
           </g>
         `;
       }).join('');
@@ -1216,8 +1438,10 @@
         ${itemsSvg}
         ${wallsSvg}
         ${opsSvg}
-        ${previewSvg}
         ${nodesSvg}
+        ${anglesSvg}
+        ${wallLabelsSvg}
+        ${previewSvg}
       `;
 
       svg.querySelectorAll('.node-handle').forEach((el) => {
