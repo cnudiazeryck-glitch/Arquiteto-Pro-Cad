@@ -1526,6 +1526,9 @@
       state.walls.push({ id: newWallId, n1: lastNode.id, n2: firstNode.id, label: `Parede Fechamento` });
       selectedWallId = newWallId;
       drawStart = null;
+      hoverPt = null;
+      document.getElementById('drawStatusText').textContent = 'Ambiente fechado! Toque em qualquer ponto para nova parede.';
+      document.getElementById('drawExactBox').classList.add('hidden');
       updateAll(true);
       showToast('Ambiente fechado e área em m² calculada!');
     });
@@ -1909,13 +1912,17 @@
             : 'font-bold bg-slate-100 text-slate-800 hover:bg-slate-200');
       });
       const bar = $id('drawMeasureBar');
+      // Qualquer seleção de ferramenta encerra a sequência de paredes em
+      // andamento — inclusive re-tocar em Parede. Assim o próximo toque
+      // marca um início novo, livre, sem ligar ao último ponto anterior.
+      drawStart = null;
+      hoverPt = null;
+      $id('drawExactBox').classList.add('hidden');
+      $id('drawStatusText').textContent = 'Toque na grade para marcar o início da parede.';
       if (tool === 'wall') {
         bar.classList.remove('hidden');
       } else {
         bar.classList.add('hidden');
-        drawStart = null;
-        $id('drawExactBox').classList.add('hidden');
-        $id('drawStatusText').textContent = 'Toque na grade para marcar o início da parede.';
       }
       renderSvg(computeMetrics());
     }
