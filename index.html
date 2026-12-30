@@ -239,6 +239,9 @@
                 <button type="button" data-dir="down" class="dir-btn px-3 py-1.5 text-xs font-extrabold rounded-lg bg-slate-800 active:bg-amber-600 hover:bg-slate-700 border border-slate-600">↓ Baixo</button>
                 <button type="button" data-dir="left" class="dir-btn px-3 py-1.5 text-xs font-extrabold rounded-lg bg-slate-800 active:bg-amber-600 hover:bg-slate-700 border border-slate-600">← Esq</button>
               </div>
+              <button id="btnNewWall" type="button" class="shrink-0 px-3 py-1.5 text-xs font-extrabold rounded-lg bg-emerald-600 active:bg-emerald-700 text-white">
+                + Nova Parede
+              </button>
               <button id="btnCloseLoop" type="button" class="shrink-0 px-3 py-1.5 text-xs font-extrabold rounded-lg bg-amber-600 active:bg-amber-700 text-white">
                 Fechar Ambiente no Ponto Inicial
               </button>
@@ -664,6 +667,11 @@
     let draggingNodeId = null;
     let draggingItemId = null;
     let drawStart = null;
+    // Início da sequência de paredes em andamento ({x, y, nodeId}) e
+    // sinal de que a sequência foi encerrada e o próximo toque na grade
+    // marca o início de uma parede nova, em qualquer ponto.
+    let chainStart = null;
+    let awaitingNewStart = false;
     let hoverPt = null;
     let activeTab = 'm2';
 
@@ -1168,6 +1176,17 @@
       }).join('');
 
       let previewSvg = '';
+      if (activeTool === 'wall' && drawStart && !hoverPt) {
+        // Marcador visível do início marcado (no celular não há hover)
+        const sx = drawStart.x * PX_PER_M;
+        const sy = drawStart.y * PX_PER_M;
+        previewSvg = `
+          <circle cx="${sx}" cy="${sy}" r="16" fill="none" stroke="#d97706" stroke-width="2.5" stroke-dasharray="5,4" pointer-events="none"/>
+          <circle cx="${sx}" cy="${sy}" r="8" fill="#d97706" stroke="#ffffff" stroke-width="2.4" pointer-events="none"/>
+          <rect x="${sx - 34}" y="${sy - 44}" width="68" height="22" rx="6" fill="#0f172a" pointer-events="none"/>
+          <text x="${sx}" y="${sy - 29}" font-size="12" font-weight="800" fill="#ffffff" text-anchor="middle" pointer-events="none">Início</text>
+        `;
+      }
       if (activeTool === 'wall' && drawStart && hoverPt) {
         const x1 = drawStart.x * PX_PER_M;
         const y1 = drawStart.y * PX_PER_M;
@@ -1345,9 +1364,11 @@
     (function bind2DPinch() {
       const pts = new Map();
       let lastDist = 0, lastMid = null;
+      let pinchActive = false;
       function start(id, x, y) {
         pts.set(id, { x, y });
         if (pts.size === 2) {
+          pinchActive = true;
           draggingNodeId = null; draggingItemId = null; isPanning = false;
           const a = [...pts.values()];
           lastDist = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
@@ -1375,9 +1396,14 @@
         suppressClickUntil = Date.now() + 400;
       }
       function end(id) {
+        // Só suprime o clique depois de uma pinça de verdade (2 dedos).
+        // Antes, todo toque simples suprimia o próprio clique e o toque
+        // na grade era ignorado — não dava para marcar início de parede.
+        const wasPinch = pinchActive;
         pts.delete(id);
         if (pts.size < 2) { lastDist = 0; lastMid = null; }
-        suppressClickUntil = Date.now() + 300;
+        if (wasPinch) suppressClickUntil = Date.now() + 300;
+        if (pts.size === 0) pinchActive = false;
       }
       // Touch Events: caminho principal no iPhone/Safari
       svgEl.addEventListener('touchstart', e => {
@@ -1416,8 +1442,12 @@
       const pt = getSvgPointMeters(e.clientX, e.clientY);
 
       if (!drawStart) {
+        // Início livre: vale em qualquer ponto da grade, mesmo com uma
+        // sequência anterior já desenhada. As paredes existentes ficam.
         drawStart = { x: pt.x, y: pt.y, nodeId: pt.snapNodeId };
-        document.getElementById('drawStatusText').textContent = 'Toque no ponto final — ou digite a medida (m):';
+        chainStart = { x: pt.x, y: pt.y, nodeId: pt.snapNodeId };
+        awaitingNewStart = false;
+        document.getElementById('drawStatusText').textContent = 'Início marcado. Toque no ponto final — ou digite a medida (m):';
         document.getElementById('drawExactBox').classList.remove('hidden');
         document.getElementById('drawExactLen').value = '';
         renderSvg(computeMetrics());
@@ -1447,9 +1477,11 @@
         selectedWallId = newWallId;
       }
 
+      if (chainStart && !chainStart.nodeId) chainStart.nodeId = startId;
       if (endSnapId) {
         drawStart = null;
-        document.getElementById('drawStatusText').textContent = 'Ambiente fechado! Toque em qualquer ponto para nova parede.';
+        chainStart = null;
+        document.getElementById('drawStatusText').textContent = 'Parede ligada! Toque em qualquer ponto para nova parede.';
         document.getElementById('drawExactBox').classList.add('hidden');
       } else {
         drawStart = { x: endX, y: endY, nodeId: endId };
@@ -1480,11 +1512,31 @@
           showToast('Informe uma medida válida em metros (ex: 3.15).');
           return;
         }
+        // Se ele encerrou a sequência ("+ Nova Parede") e ainda não
+        // marcou o início, a trena não volta sozinha pro ponto final.
+        if (awaitingNewStart && !drawStart) {
+          showToast('Toque na grade para marcar o início da nova parede.');
+          return;
+        }
         pushHistory();
-        let startNode = state.nodes[state.nodes.length - 1];
-        if (!startNode) {
-          startNode = { id: 'n_' + Date.now() + '_0', x: 9.5, y: 4.0 };
-          state.nodes.push(startNode);
+        let startNode = null;
+        if (drawStart) {
+          // Continua do ponto marcado na grade (início novo ou fim da
+          // parede anterior desta sequência), não do último nó da planta.
+          startNode = drawStart.nodeId ? getNode(drawStart.nodeId) : null;
+          if (!startNode) {
+            startNode = { id: 'n_' + Date.now() + '_0', x: Number(drawStart.x.toFixed(3)), y: Number(drawStart.y.toFixed(3)) };
+            state.nodes.push(startNode);
+          }
+          if (!chainStart) chainStart = { x: startNode.x, y: startNode.y, nodeId: startNode.id };
+          else if (!chainStart.nodeId) chainStart.nodeId = startNode.id;
+        } else {
+          startNode = state.nodes[state.nodes.length - 1];
+          if (!startNode) {
+            startNode = { id: 'n_' + Date.now() + '_0', x: 9.5, y: 4.0 };
+            state.nodes.push(startNode);
+          }
+          if (!chainStart) chainStart = { x: startNode.x, y: startNode.y, nodeId: startNode.id };
         }
         const dir = btn.getAttribute('data-dir');
         const dx = dir === 'right' ? len : (dir === 'left' ? -len : 0);
@@ -1493,6 +1545,7 @@
         const ny = Number((startNode.y + dy).toFixed(3));
 
         let targetNode = state.nodes.find(n => n.id !== startNode.id && Math.hypot(n.x - nx, n.y - ny) < 0.28);
+        const snappedToExisting = !!targetNode;
         if (!targetNode) {
           targetNode = { id: 'n_' + Date.now() + '_1', x: nx, y: ny };
           state.nodes.push(targetNode);
@@ -1500,32 +1553,73 @@
         const newWallId = 'w_' + Date.now();
         state.walls.push({ id: newWallId, n1: startNode.id, n2: targetNode.id, label: `Parede ${state.walls.length + 1}` });
         selectedWallId = newWallId;
+        if (snappedToExisting && chainStart && targetNode.id === chainStart.nodeId) {
+          // Fechou no ponto inicial da sequência: próxima parede é livre.
+          drawStart = null;
+          chainStart = null;
+          document.getElementById('drawStatusText').textContent = 'Ambiente fechado! Toque em qualquer ponto para nova parede.';
+          document.getElementById('drawExactBox').classList.add('hidden');
+        } else {
+          drawStart = { x: targetNode.x, y: targetNode.y, nodeId: targetNode.id };
+        }
         updateAll(true);
         showToast(`Parede de ${fmt(len)} m adicionada!`);
       });
     });
 
+    // Encerra a sequência atual sem apagar nada: o próximo toque na
+    // grade marca o início de uma parede nova, em qualquer ponto.
+    document.getElementById('btnNewWall').addEventListener('click', () => {
+      if (activeTool !== 'wall') setTool('wall');
+      drawStart = null;
+      chainStart = null;
+      awaitingNewStart = true;
+      hoverPt = null;
+      document.getElementById('drawExactBox').classList.add('hidden');
+      document.getElementById('drawStatusText').textContent = 'Toque na grade para marcar o início da nova parede.';
+      renderSvg(computeMetrics());
+      showToast('Nova parede: toque na grade onde ela começa.');
+    });
+
     document.getElementById('btnCloseLoop').addEventListener('click', () => {
-      if (state.nodes.length < 3) {
+      // Fecha a sequência em andamento: do ponto atual de volta ao
+      // início DESTA sequência — nunca do último nó da planta para o
+      // primeiro, que criava parede sobreposta e zerava a área.
+      if (!chainStart || !drawStart) {
+        showToast('Nenhuma sequência aberta. Toque na grade para começar uma parede.');
+        return;
+      }
+      if (Math.hypot(drawStart.x - chainStart.x, drawStart.y - chainStart.y) < 0.15) {
         showToast('Traçe pelo menos 3 cantos antes de fechar.');
         return;
       }
-      const firstNode = state.nodes[0];
-      const lastNode = state.nodes[state.nodes.length - 1];
-      if (firstNode.id === lastNode.id) return;
+      pushHistory();
+      let startNode = chainStart.nodeId ? getNode(chainStart.nodeId) : null;
+      if (!startNode) {
+        startNode = { id: 'n_' + Date.now() + '_a', x: Number(chainStart.x.toFixed(3)), y: Number(chainStart.y.toFixed(3)) };
+        state.nodes.push(startNode);
+      }
+      let endNode = drawStart.nodeId ? getNode(drawStart.nodeId) : null;
+      if (!endNode) {
+        endNode = { id: 'n_' + Date.now() + '_b', x: Number(drawStart.x.toFixed(3)), y: Number(drawStart.y.toFixed(3)) };
+        state.nodes.push(endNode);
+      }
+      if (startNode.id === endNode.id) { historyStack.pop(); return; }
       const exists = state.walls.some(w =>
-        (w.n1 === firstNode.id && w.n2 === lastNode.id) ||
-        (w.n1 === lastNode.id && w.n2 === firstNode.id)
+        (w.n1 === startNode.id && w.n2 === endNode.id) ||
+        (w.n1 === endNode.id && w.n2 === startNode.id)
       );
       if (exists) {
+        historyStack.pop();
         showToast('O ponto inicial já está conectado.');
         return;
       }
-      pushHistory();
       const newWallId = 'w_' + Date.now();
-      state.walls.push({ id: newWallId, n1: lastNode.id, n2: firstNode.id, label: `Parede Fechamento` });
+      state.walls.push({ id: newWallId, n1: endNode.id, n2: startNode.id, label: `Parede Fechamento` });
       selectedWallId = newWallId;
       drawStart = null;
+      chainStart = null;
+      awaitingNewStart = false;
       hoverPt = null;
       document.getElementById('drawStatusText').textContent = 'Ambiente fechado! Toque em qualquer ponto para nova parede.';
       document.getElementById('drawExactBox').classList.add('hidden');
@@ -1557,6 +1651,8 @@
     });
     document.getElementById('btnCancelDraw').addEventListener('click', () => {
       drawStart = null;
+      chainStart = null;
+      awaitingNewStart = false;
       document.getElementById('drawStatusText').textContent = 'Toque na grade para marcar o início da parede.';
       document.getElementById('drawExactBox').classList.add('hidden');
       renderSvg(computeMetrics());
@@ -1916,6 +2012,8 @@
       // andamento — inclusive re-tocar em Parede. Assim o próximo toque
       // marca um início novo, livre, sem ligar ao último ponto anterior.
       drawStart = null;
+      chainStart = null;
+      awaitingNewStart = false;
       hoverPt = null;
       $id('drawExactBox').classList.add('hidden');
       $id('drawStatusText').textContent = 'Toque na grade para marcar o início da parede.';
@@ -1953,6 +2051,8 @@
       try { state = normalizeState(JSON.parse(prev)); } catch (e) { return; }
       selectedWallId = null;
       drawStart = null;
+      chainStart = null;
+      awaitingNewStart = false;
       syncProjectInputs(true);
       updateAll(true);
       showToast('Desfeito.');
@@ -1997,6 +2097,8 @@
       });
       selectedWallId = null;
       drawStart = null;
+      chainStart = null;
+      awaitingNewStart = false;
       syncProjectInputs(true);
       setNav('canvas');
       setTool('wall');
@@ -2010,6 +2112,8 @@
       state = getDefaultQ10();
       selectedWallId = null;
       drawStart = null;
+      chainStart = null;
+      awaitingNewStart = false;
       syncProjectInputs(true);
       setNav('canvas');
       updateAll(true);
@@ -2053,6 +2157,8 @@
       if (!state.roomNames.length) state.roomNames = ['Quarto', 'Banheiro'];
       selectedWallId = null;
       drawStart = null;
+      chainStart = null;
+      awaitingNewStart = false;
       setNav('canvas');
       fitDrawingToCanvas();
       saveState();
@@ -2080,6 +2186,8 @@
       state = normalizeState(deepCopy(suite));
       selectedWallId = null;
       drawStart = null;
+      chainStart = null;
+      awaitingNewStart = false;
       syncProjectInputs(true);
       updateAll(true);
       showToast(`Suíte “${state.roomName}” carregada.`);
